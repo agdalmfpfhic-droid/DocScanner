@@ -171,6 +171,7 @@ class EditViewModel(private val repo: DocumentRepository, private val documentId
         _events.send(EditEvent.Closed)
     }
 
+    fun exportCardSheet(target: Uri) = op(UiText.of(R.string.edit_card_sheet_saved), showBusy = true) { repo.exportCardSheet(documentId, target) }
     fun exportPdf(target: Uri) = op(UiText.of(R.string.edit_pdf_saved), showBusy = true) { repo.exportPdf(documentId, target) }
     fun exportImages(tree: Uri, format: ExportFormat) = op(showBusy = true) {
         val n = repo.exportImages(documentId, tree, format)

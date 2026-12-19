@@ -270,4 +270,8 @@
     <string name="backup_choose_location">Choose location</string>
     <string name="backup_restore_action">Restore</string>
     <string name="privacy_policy">Your documents stay on your phone.\n\n• SecureDoc Scanner has no internet access: the app declares no network permission. No image, PDF, text or metadata is sent to a server.\n• Scanning, text recognition (OCR) and QR code reading are done by ML Kit, inside the phone\'s Google Play services. Processing happens on the phone.\n• Pages are encrypted (AES-256) and the database, recognised text included, is encrypted with SQLCipher. Keys are protected by Android Keystore.\n• No account, no ads, no usage statistics, no telemetry.\n• No automatic cloud backup: the data is excluded from Android backups.\n• A backup is only created when you ask for it, encrypted with your password, in the place you choose.\n• A document only leaves the phone if you export it to a folder you choose or share it yourself, after confirming.\n• EXIF metadata (GPS location, camera model) is removed from saved images.\n• “Erase all documents” or uninstalling the app deletes all data.</string>
+    <string name="edit_card_sheet">Front and back on one A4 page</string>
+    <string name="edit_card_sheet_help">Actual-size PDF, ready to print, like a photocopy</string>
+    <string name="edit_card_sheet_file">%1$s front-back.pdf</string>
+    <string name="edit_card_sheet_saved">Front/back PDF saved</string>
 </resources>

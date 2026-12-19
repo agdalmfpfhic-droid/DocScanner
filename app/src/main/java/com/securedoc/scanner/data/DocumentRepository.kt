@@ -244,6 +244,15 @@ class DocumentRepository(
     }
 
     /** Export PDF vers un fichier choisi par l'utilisateur (Storage Access Framework). */
+    /** Export « recto/verso sur une page A4 » : deux pages par feuille, à taille réelle. */
+    suspend fun exportCardSheet(documentId: Long, target: Uri) = withContext(Dispatchers.IO) {
+        val doc = documents.get(documentId) ?: throw UserError(R.string.error_document_missing)
+        val list = pages.list(documentId)
+        if (list.isEmpty()) throw UserError(R.string.error_document_empty)
+        val out = context.contentResolver.openOutputStream(target, "wt") ?: throw UserError(R.string.error_write_failed)
+        out.use { PdfBuilder.writeCardSheets(doc.profile, list.size, { i -> render(list[i], CARD_RENDER_SIDE) }, it) }
+    }
+
     suspend fun exportPdf(documentId: Long, target: Uri) = withContext(Dispatchers.IO) {
         val out = context.contentResolver.openOutputStream(target, "wt") ?: throw UserError(R.string.error_write_failed)
         out.use { writePdf(documentId, it) }
@@ -302,6 +311,8 @@ class DocumentRepository(
 
     private companion object {
         const val OCR_SIDE = 2400
+        /** ~300 ppp pour une carte de 85,6 mm : largement assez pour une photocopie nette. */
+        const val CARD_RENDER_SIDE = 1600
         const val MAX_STORED_SIDE = 3000
         const val MAX_RENDER_SIDE = 2400
         const val PREVIEW_CACHE_MAX_SIDE = 1600

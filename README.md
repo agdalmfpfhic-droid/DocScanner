@@ -53,6 +53,7 @@ SecureDocScanner/
 | Scan | ML Kit en mode complet : détection des bords, recadrage, perspective, rotation auto, filtres, retrait des ombres et taches. Aucune limite de pages ni de documents. |
 | Texte (OCR) | Reconnaissance du texte sur l'appareil (alphabet latin), stockée dans la base chiffrée. Bouton « Texte » dans l'édition : lire, copier une page ou tout le document. La bibliothèque cherche aussi dans le texte des documents. |
 | Sauvegarde | Paramètres > Sauvegarde : un seul fichier `.sdbak` chiffré (AES-256-GCM, clé dérivée du mot de passe par PBKDF2, 310 000 itérations), enregistré là où vous voulez. La restauration ajoute les documents sans dupliquer ceux déjà présents. |
+| Recto/verso A4 | Export > « Recto/verso sur une page A4 » : deux pages par feuille A4, à la taille réelle du document (85,6 × 54 mm pour une carte), avec un fin contour pour découper. |
 | QR codes | Lecture de QR codes, Data Matrix et codes-barres, avec la caméra (scanner Google Play, sans permission CAMERA) ou depuis une photo de la galerie. Lecture sur l'appareil, codes non enregistrés, adresse vérifiable avant d'ouvrir un lien. |
 | Profils | A4, A5, reçu/facture, passeport, CIN, permis, carte bancaire, contrat, note manuscrite, livre. Chaque profil fixe le format de page PDF (ex. ID-1 85,6 × 54 mm pour les cartes), le filtre par défaut, le dossier, et le recto/verso pour les cartes. |
 | Filtres | Original, Couleur, Niveaux de gris, Noir et blanc (seuil adaptatif), Texte net (fond normalisé + netteté), Mode reçu. Non destructifs : l'original chiffré est conservé. |

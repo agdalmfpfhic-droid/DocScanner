@@ -121,6 +121,9 @@ fun EditScreen(documentId: Long, onBack: () -> Unit) {
     val createPdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         uri?.let(vm::exportPdf)
     }
+    val createCardSheet = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        uri?.let(vm::exportCardSheet)
+    }
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri?.let { vm.exportImages(it, pendingImageFormat) }
     }
@@ -187,6 +190,26 @@ fun EditScreen(documentId: Long, onBack: () -> Unit) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(if (f == defaultFormat) R.string.edit_export_as_default else R.string.edit_export_as, f.label)) },
                                     onClick = { exportMenuOpen = false; export(f) },
+                                )
+                            }
+                            if (pages.size >= 2) {
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(stringResource(R.string.edit_card_sheet))
+                                            Text(
+                                                stringResource(R.string.edit_card_sheet_help),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    },
+                                    onClick = {
+                                        exportMenuOpen = false
+                                        lock.expectExternal()
+                                        createCardSheet.launch(context.getString(R.string.edit_card_sheet_file, document?.name ?: "document"))
+                                    },
                                 )
                             }
                         }

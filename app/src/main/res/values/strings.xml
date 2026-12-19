@@ -270,4 +270,8 @@
     <string name="backup_choose_location">Choisir l\'emplacement</string>
     <string name="backup_restore_action">Restaurer</string>
     <string name="privacy_policy">Vos documents restent sur votre téléphone.\n\n• SecureDoc Scanner n\'a pas accès à internet : l\'application ne déclare aucune permission réseau. Aucune image, aucun PDF, aucun texte et aucune métadonnée n\'est envoyé à un serveur.\n• Le scan, la lecture du texte (OCR) et la lecture des QR codes sont faits par ML Kit, dans les services Google Play de l\'appareil. Le traitement se fait sur le téléphone.\n• Les pages sont chiffrées (AES-256) et la base de données, texte reconnu compris, est chiffrée par SQLCipher. Les clés sont protégées par Android Keystore.\n• Pas de compte, pas de publicité, pas de statistiques d\'usage, pas de télémétrie.\n• Aucune sauvegarde cloud automatique : les données sont exclues des sauvegardes Android.\n• Une sauvegarde n\'est créée que si vous la demandez, chiffrée par votre mot de passe, à l\'emplacement que vous choisissez.\n• Un document ne quitte l\'appareil que si vous l\'exportez vers un dossier de votre choix ou le partagez vous-même, après confirmation.\n• Les métadonnées EXIF (position GPS, modèle d\'appareil) sont supprimées des images enregistrées.\n• « Effacer tous les documents » ou la désinstallation de l\'application suppriment toutes les données.</string>
+    <string name="edit_card_sheet">Recto/verso sur une page A4</string>
+    <string name="edit_card_sheet_help">PDF à taille réelle, prêt à imprimer, comme une photocopie</string>
+    <string name="edit_card_sheet_file">%1$s recto-verso.pdf</string>
+    <string name="edit_card_sheet_saved">PDF recto/verso enregistré</string>
 </resources>
