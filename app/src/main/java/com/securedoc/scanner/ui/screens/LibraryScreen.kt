@@ -2,6 +2,14 @@
 
 package com.securedoc.scanner.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import com.securedoc.scanner.R
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import com.securedoc.scanner.data.model.DEFAULT_CATEGORIES
+import com.securedoc.scanner.data.model.categoryLabelRes
+import com.securedoc.scanner.ui.components.categoryDisplayName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,15 +65,25 @@ fun LibraryScreen(onOpen: (Long) -> Unit) {
     val categories by vm.categories.collectAsStateWithLifecycle()
     val results by vm.results.collectAsStateWithLifecycle()
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Bibliothèque") }) }) { padding ->
+    // Noms traduits des types et des dossiers, pour que la recherche marche dans la langue choisie.
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    LaunchedEffect(configuration) {
+        vm.profileLabels.value = ScanProfile.entries.associateWith { context.getString(it.labelRes) }
+        vm.categoryLabels.value = DEFAULT_CATEGORIES.mapNotNull { (name, _) ->
+            categoryLabelRes(name)?.let { name to context.getString(it) }
+        }.toMap()
+    }
+
+    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_library)) }) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { vm.query.value = it },
-                placeholder = { Text("Nom, type, date ou texte du document") },
+                placeholder = { Text(stringResource(R.string.library_search_hint)) },
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 trailingIcon = {
-                    if (query.isNotEmpty()) IconButton(onClick = { vm.query.value = "" }) { Icon(Icons.Filled.Close, "Effacer") }
+                    if (query.isNotEmpty()) IconButton(onClick = { vm.query.value = "" }) { Icon(Icons.Filled.Close, stringResource(R.string.action_erase)) }
                 },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -76,13 +94,13 @@ fun LibraryScreen(onOpen: (Long) -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item {
-                    FilterChip(selected = categoryId == null, onClick = { vm.categoryId.value = null }, label = { Text("Tous") })
+                    FilterChip(selected = categoryId == null, onClick = { vm.categoryId.value = null }, label = { Text(stringResource(R.string.library_all)) })
                 }
                 items(categories, key = { it.id }) { c ->
                     FilterChip(
                         selected = categoryId == c.id,
                         onClick = { vm.categoryId.value = if (categoryId == c.id) null else c.id },
-                        label = { Text(c.name) },
+                        label = { Text(categoryDisplayName(c.name)) },
                         leadingIcon = { Icon(categoryIcon(c.name), null, Modifier.size(18.dp)) },
                     )
                 }
@@ -90,15 +108,15 @@ fun LibraryScreen(onOpen: (Long) -> Unit) {
 
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MenuChip(
-                    label = profile?.label ?: "Tous les types",
+                    label = profile?.let { stringResource(it.labelRes) } ?: stringResource(R.string.library_all_types),
                     options = listOf<ScanProfile?>(null) + ScanProfile.entries,
-                    optionLabel = { it?.label ?: "Tous les types" },
+                    optionLabel = { it?.let { p -> context.getString(p.labelRes) } ?: context.getString(R.string.library_all_types) },
                     onSelect = { vm.profile.value = it },
                 )
                 MenuChip(
-                    label = period.label,
+                    label = stringResource(period.labelRes),
                     options = Period.entries,
-                    optionLabel = { it.label },
+                    optionLabel = { context.getString(it.labelRes) },
                     onSelect = { vm.period.value = it },
                 )
             }
@@ -110,7 +128,7 @@ fun LibraryScreen(onOpen: (Long) -> Unit) {
             ) {
                 item {
                     Text(
-                        if (results.size == 1) "1 document" else "${results.size} documents",
+                        LocalContext.current.resources.getQuantityString(R.plurals.documents_count, results.size, results.size),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -119,8 +137,8 @@ fun LibraryScreen(onOpen: (Long) -> Unit) {
                     item {
                         EmptyState(
                             Icons.Filled.SearchOff,
-                            "Aucun document trouvé",
-                            "Modifiez la recherche ou les filtres. Les documents du coffre-fort n'apparaissent pas ici.",
+                            stringResource(R.string.library_empty_title),
+                            stringResource(R.string.library_empty_body),
                         )
                     }
                 }

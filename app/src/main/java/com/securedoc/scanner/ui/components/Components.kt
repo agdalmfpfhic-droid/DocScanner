@@ -2,6 +2,9 @@
 
 package com.securedoc.scanner.ui.components
 
+import androidx.compose.ui.res.stringResource
+import com.securedoc.scanner.R
+import com.securedoc.scanner.ui.uiDate
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -125,20 +128,20 @@ fun DocumentRow(summary: DocumentSummary, onClick: () -> Unit, modifier: Modifie
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(doc.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "${doc.profile.label} · ${pagesLabel(summary.pageCount)}",
+                    "${stringResource(doc.profile.labelRes)} · ${pagesLabel(summary.pageCount)}",
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    "${summary.categoryName ?: "Sans catégorie"} · ${formatDate(doc.updatedAt)}",
+                    "${categoryDisplayName(summary.categoryName)} · ${uiDate(doc.updatedAt)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                 )
                 if (snippet != null) {
                     Text(
-                        "« $snippet »",
+                        stringResource(R.string.quote_snippet, snippet),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
                         maxLines = 2,
@@ -147,7 +150,7 @@ fun DocumentRow(summary: DocumentSummary, onClick: () -> Unit, modifier: Modifie
                 }
             }
             if (doc.inVault) {
-                Icon(Icons.Filled.Lock, "Coffre-fort", tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(18.dp))
+                Icon(Icons.Filled.Lock, stringResource(R.string.tab_vault), tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -170,6 +173,14 @@ fun EmptyState(icon: ImageVector, title: String, body: String, modifier: Modifie
             textAlign = TextAlign.Center,
         )
     }
+}
+
+/** Nom de dossier dans la langue de l'interface. */
+@Composable
+fun categoryDisplayName(name: String?): String {
+    if (name == null) return stringResource(R.string.category_none)
+    val res = com.securedoc.scanner.data.model.categoryLabelRes(name)
+    return if (res != null) stringResource(res) else name
 }
 
 fun categoryIcon(name: String?): ImageVector = when (name) {

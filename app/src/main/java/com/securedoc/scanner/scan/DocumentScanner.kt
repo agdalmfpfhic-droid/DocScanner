@@ -16,6 +16,8 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import com.securedoc.scanner.data.model.ScanProfile
 import com.securedoc.scanner.ui.LocalAppContainer
 import com.securedoc.scanner.ui.findActivity
+import com.securedoc.scanner.R
+import com.securedoc.scanner.ui.UiText
 
 /**
  * Lance ML Kit Document Scanner (mode complet) :
@@ -27,7 +29,7 @@ import com.securedoc.scanner.ui.findActivity
 @Composable
 fun rememberDocumentScanner(
     onResult: (List<Uri>) -> Unit,
-    onError: (String) -> Unit,
+    onError: (UiText) -> Unit,
 ): (ScanProfile) -> Unit {
     val activity = LocalContext.current.findActivity()
     val lock = LocalAppContainer.current.lockController
@@ -57,9 +59,7 @@ fun rememberDocumentScanner(
                     launcher.launch(IntentSenderRequest.Builder(sender).build())
                 }
                 .addOnFailureListener {
-                    currentOnError(
-                        "Scanner indisponible : vérifiez que les services Google Play sont à jour. (${it.message})"
-                    )
+                    currentOnError(UiText.of(R.string.scanner_unavailable, it.message ?: ""))
                 }
         }
     }

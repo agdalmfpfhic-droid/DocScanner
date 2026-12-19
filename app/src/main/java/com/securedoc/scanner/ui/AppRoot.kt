@@ -2,6 +2,8 @@
 
 package com.securedoc.scanner.ui
 
+import androidx.compose.ui.res.stringResource
+import com.securedoc.scanner.R
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.appcompat.app.AppCompatActivity
@@ -69,13 +71,13 @@ inline fun <reified VM : ViewModel> appViewModel(
     return viewModel(key = key, factory = viewModelFactory { initializer { create(container) } })
 }
 
-private data class Tab(val route: String, val label: String, val icon: ImageVector)
+private data class Tab(val route: String, @androidx.annotation.StringRes val labelRes: Int, val icon: ImageVector)
 
 private val tabs = listOf(
-    Tab(Routes.HOME, "Accueil", Icons.Filled.Home),
-    Tab(Routes.LIBRARY, "Bibliothèque", Icons.Filled.FolderOpen),
-    Tab(Routes.VAULT, "Coffre-fort", Icons.Filled.Lock),
-    Tab(Routes.SETTINGS, "Paramètres", Icons.Filled.Settings),
+    Tab(Routes.HOME, R.string.tab_home, Icons.Filled.Home),
+    Tab(Routes.LIBRARY, R.string.tab_library, Icons.Filled.FolderOpen),
+    Tab(Routes.VAULT, R.string.tab_vault, Icons.Filled.Lock),
+    Tab(Routes.SETTINGS, R.string.tab_settings, Icons.Filled.Settings),
 )
 
 object Routes {
@@ -99,8 +101,8 @@ fun AppRoot() {
     // Écran verrouillé : rien du contenu n'est composé derrière.
     if (locked) {
         AuthGate(
-            title = "SecureDoc est verrouillé",
-            subtitle = "Saisissez votre code PIN",
+            title = stringResource(R.string.lock_title),
+            subtitle = stringResource(R.string.lock_subtitle),
             onUnlocked = container.lockController::unlock,
         )
         return
@@ -125,7 +127,7 @@ fun AppRoot() {
                         selected = route == tab.route,
                         onClick = { navController.navigateTab(tab.route) },
                         icon = { Icon(tab.icon, contentDescription = null) },
-                        label = { Text(tab.label) },
+                        label = { Text(stringResource(tab.labelRes)) },
                     )
                 }
             }

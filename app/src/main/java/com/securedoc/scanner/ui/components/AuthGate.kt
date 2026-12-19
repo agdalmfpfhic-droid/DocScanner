@@ -1,5 +1,7 @@
 package com.securedoc.scanner.ui.components
 
+import androidx.compose.ui.res.stringResource
+import com.securedoc.scanner.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -82,7 +84,7 @@ fun AuthGate(
             Button(onClick = { launchBiometric() }, enabled = useBiometric) {
                 Icon(Icons.Filled.Fingerprint, null)
                 Spacer(Modifier.size(8.dp))
-                Text("Déverrouiller")
+                Text(stringResource(R.string.lock_unlock))
             }
             error?.let {
                 Spacer(Modifier.height(12.dp))
@@ -100,8 +102,9 @@ fun AuthGate(
             when (val r = container.pinManager.verify(pin)) {
                 PinResult.Success -> onUnlocked()
                 is PinResult.Wrong -> error =
-                    if (r.attemptsLeft > 0) "Code incorrect. ${r.attemptsLeft} essai(s) avant attente." else "Code incorrect."
-                is PinResult.LockedOut -> error = "Trop d'essais. Réessayez dans ${r.seconds} s."
+                    if (r.attemptsLeft > 0) context.getString(R.string.pin_wrong_attempts, r.attemptsLeft)
+                    else context.getString(R.string.pin_wrong)
+                is PinResult.LockedOut -> error = context.getString(R.string.pin_locked_out, r.seconds.toInt())
             }
         },
         onBiometric = if (useBiometric) launchBiometric else null,
@@ -117,6 +120,7 @@ fun PinPad(
     onBiometric: (() -> Unit)?,
 ) {
     var pin by remember { mutableStateOf("") }
+    val digitsDescription = stringResource(R.string.pin_digits_entered, pin.length)
 
     Column(
         Modifier
@@ -135,7 +139,7 @@ fun PinPad(
 
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.semantics { contentDescription = "${pin.length} chiffres saisis" },
+            modifier = Modifier.semantics { contentDescription = digitsDescription },
         ) {
             repeat(maxOf(4, pin.length)) { i ->
                 Box(
@@ -167,12 +171,12 @@ fun PinPad(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 if (onBiometric != null) {
-                    PadKey(onClick = onBiometric) { Icon(Icons.Filled.Fingerprint, "Biométrie") }
+                    PadKey(onClick = onBiometric) { Icon(Icons.Filled.Fingerprint, stringResource(R.string.lock_biometric)) }
                 } else {
                     Spacer(Modifier.size(72.dp))
                 }
                 PadKey(onClick = { if (pin.length < 8) pin += "0" }) { Text("0", style = MaterialTheme.typography.headlineSmall) }
-                PadKey(onClick = { pin = pin.dropLast(1) }) { Icon(Icons.AutoMirrored.Filled.Backspace, "Effacer") }
+                PadKey(onClick = { pin = pin.dropLast(1) }) { Icon(Icons.AutoMirrored.Filled.Backspace, stringResource(R.string.action_erase)) }
             }
         }
         Spacer(Modifier.height(20.dp))
@@ -180,7 +184,7 @@ fun PinPad(
             onClick = { onSubmit(pin); pin = "" },
             enabled = pin.length >= 4,
             modifier = Modifier.fillMaxWidth(0.7f),
-        ) { Text("Valider") }
+        ) { Text(stringResource(R.string.action_confirm)) }
     }
 }
 

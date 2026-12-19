@@ -15,8 +15,8 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
-        // Une seule langue embarquée : réduit la taille de l'APK
-        resourceConfigurations += listOf("fr")
+        // Langues de l'interface : français (par défaut), arabe, anglais
+        resourceConfigurations += listOf("fr", "ar", "en")
     }
 
     buildTypes {

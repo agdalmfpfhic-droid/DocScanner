@@ -2,6 +2,12 @@
 
 package com.securedoc.scanner.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import com.securedoc.scanner.R
+import com.securedoc.scanner.ui.asString
+import com.securedoc.scanner.ui.pagesLabel
+import com.securedoc.scanner.ui.uiDateTimeForName
+import com.securedoc.scanner.ui.components.categoryDisplayName
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -110,6 +116,7 @@ fun ScanScreen(
     val categories by vm.categories.collectAsStateWithLifecycle()
     val lock = LocalAppContainer.current.lockController
     val snackbar = remember { SnackbarHostState() }
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     val startScan = rememberDocumentScanner(onResult = vm::addPending, onError = vm::showError)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
@@ -121,10 +128,11 @@ fun ScanScreen(
     }
 
     LaunchedEffect(state.error) {
-        state.error?.let { snackbar.showSnackbar(it); vm.clearError() }
+        state.error?.let { snackbar.showSnackbar(it.resolve(context)); vm.clearError() }
     }
 
     val previewing = state.pending.isNotEmpty()
+    val defaultName = stringResource(state.profile.labelRes) + " " + uiDateTimeForName(System.currentTimeMillis())
     BackHandler(enabled = previewing) { vm.cancel() }
 
     Scaffold(
@@ -133,9 +141,9 @@ fun ScanScreen(
                 title = {
                     Text(
                         when {
-                            previewing -> "Aperçu · ${state.pending.size} page(s)"
+                            previewing -> stringResource(R.string.scan_preview_title, pagesLabel(state.pending.size))
                             importMode -> "Importer des photos"
-                            else -> "Nouveau scan"
+                            else -> stringResource(R.string.scan_new)
                         }
                     )
                 },
@@ -143,7 +151,7 @@ fun ScanScreen(
                     IconButton(onClick = { if (previewing) vm.cancel() else onBack() }) {
                         Icon(
                             if (previewing) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack,
-                            if (previewing) "Annuler" else "Retour",
+                            stringResource(if (previewing) R.string.action_cancel else R.string.action_back),
                         )
                     }
                 },
@@ -172,7 +180,7 @@ fun ScanScreen(
                 onRemove = vm::removePending,
                 onAddScan = { startScan(state.profile) },
                 onAddPhotos = launchPicker,
-                onSave = { vm.save(onSaved) },
+                onSave = { vm.save(defaultName, onSaved) },
             )
         }
     }
@@ -200,7 +208,7 @@ private fun ProfilePicker(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Text("Type de document", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.scan_document_type), style = MaterialTheme.typography.titleMedium)
             }
             items(ScanProfile.entries) { profile ->
                 val isSelected = profile == selected
@@ -214,10 +222,10 @@ private fun ProfilePicker(
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Icon(profileIcon(profile), null, tint = MaterialTheme.colorScheme.primary)
-                        Text(profile.label, style = MaterialTheme.typography.titleSmall, minLines = 2, maxLines = 2)
-                        Text(profile.formatText, style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(profile.labelRes), style = MaterialTheme.typography.titleSmall, minLines = 2, maxLines = 2)
+                        Text(profile.formatText.asString(), style = MaterialTheme.typography.bodySmall)
                         Text(
-                            if (profile.secureKind != null) "Coffre-fort · ${profile.pagesText}" else profile.pagesText,
+                            if (profile.secureKind != null) stringResource(R.string.tab_vault) + " · " + profile.pagesText.asString() else profile.pagesText.asString(),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -229,8 +237,8 @@ private fun ProfilePicker(
                     OutlinedTextField(
                         value = name,
                         onValueChange = onName,
-                        label = { Text("Nom (facultatif)") },
-                        placeholder = { Text("${selected.label} + date") },
+                        label = { Text(stringResource(R.string.scan_name_optional)) },
+                        placeholder = { Text(stringResource(R.string.scan_name_placeholder, stringResource(selected.labelRes))) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -241,8 +249,7 @@ private fun ProfilePicker(
                         onSelect = onCategory,
                     )
                     Text(
-                        "Le scanner détecte les bords, corrige la perspective et l'orientation, " +
-                            "et peut retirer ombres et taches. Le recadrage se règle dans son éditeur.",
+                        stringResource(R.string.scan_help),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -256,7 +263,7 @@ private fun ProfilePicker(
             ) {
                 Icon(if (importMode) Icons.Filled.PhotoLibrary else Icons.Filled.DocumentScanner, null)
                 Spacer(Modifier.size(8.dp))
-                Text(if (importMode) "Choisir les photos" else "Scanner : ${selected.label}")
+                Text(if (importMode) stringResource(R.string.scan_choose_photos) else stringResource(R.string.scan_start, stringResource(selected.labelRes)))
             }
         }
     }
@@ -270,21 +277,24 @@ fun CategoryDropdown(
     onSelect: (Long?) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val current = categories.firstOrNull { it.id == selectedId }?.name
-        ?: fallbackName?.let { "$it (par défaut)" }
-        ?: "Sans catégorie"
+    val selectedName = categories.firstOrNull { it.id == selectedId }?.name
+    val current = when {
+        selectedName != null -> categoryDisplayName(selectedName)
+        fallbackName != null -> stringResource(R.string.category_default, categoryDisplayName(fallbackName))
+        else -> categoryDisplayName(null)
+    }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
             value = current,
             onValueChange = {},
             readOnly = true,
-            label = { Text("Dossier") },
+            label = { Text(stringResource(R.string.folder)) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
             modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             categories.forEach { c ->
-                DropdownMenuItem(text = { Text(c.name) }, onClick = { onSelect(c.id); expanded = false })
+                DropdownMenuItem(text = { Text(categoryDisplayName(c.name)) }, onClick = { onSelect(c.id); expanded = false })
             }
         }
     }
@@ -333,7 +343,7 @@ private fun PreviewPane(
                         onClick = { onRemove(uri) },
                         modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(32.dp),
                         colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.surface),
-                    ) { Icon(Icons.Filled.Close, "Retirer la page", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurface) }
+                    ) { Icon(Icons.Filled.Close, stringResource(R.string.scan_remove_page), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurface) }
                 }
             }
         }
@@ -341,15 +351,15 @@ private fun PreviewPane(
             Column(Modifier.navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onAddScan, modifier = Modifier.weight(1f), enabled = !saving) {
-                        Icon(Icons.Filled.Add, null); Spacer(Modifier.size(4.dp)); Text("Scanner")
+                        Icon(Icons.Filled.Add, null); Spacer(Modifier.size(4.dp)); Text(stringResource(R.string.action_scan))
                     }
                     OutlinedButton(onClick = onAddPhotos, modifier = Modifier.weight(1f), enabled = !saving) {
-                        Icon(Icons.Filled.Add, null); Spacer(Modifier.size(4.dp)); Text("Photos")
+                        Icon(Icons.Filled.Add, null); Spacer(Modifier.size(4.dp)); Text(stringResource(R.string.scan_photos))
                     }
                 }
                 Button(onClick = onSave, enabled = !saving, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                     if (saving) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    else Text("Enregistrer et chiffrer")
+                    else Text(stringResource(R.string.scan_save_encrypt))
                 }
             }
         }

@@ -3,6 +3,7 @@ package com.securedoc.scanner.ui
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.securedoc.scanner.R
 import com.securedoc.scanner.data.DocumentRepository
 import com.securedoc.scanner.data.SettingsRepository
 import com.securedoc.scanner.data.model.Category
@@ -47,7 +48,7 @@ data class ScanUiState(
     val categoryId: Long? = null,
     val pending: List<Uri> = emptyList(),
     val saving: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
 )
 
 class ScanViewModel(private val repo: DocumentRepository) : ViewModel() {
@@ -63,7 +64,7 @@ class ScanViewModel(private val repo: DocumentRepository) : ViewModel() {
         _state.update { it.copy(pending = it.pending - uri) }
         repo.discardTemporary(listOf(uri))
     }
-    fun showError(message: String) = _state.update { it.copy(error = message) }
+    fun showError(message: UiText) = _state.update { it.copy(error = message) }
     fun clearError() = _state.update { it.copy(error = null) }
 
     /** Annule l'aperçu : les images temporaires sont effacées, rien n'est enregistré. */
@@ -73,17 +74,18 @@ class ScanViewModel(private val repo: DocumentRepository) : ViewModel() {
         repo.discardTemporary(uris)
     }
 
-    fun save(onSaved: (Long) -> Unit) {
+    /** [defaultName] : nom traduit utilisé si l'utilisateur n'en a pas saisi. */
+    fun save(defaultName: String, onSaved: (Long) -> Unit) {
         val s = _state.value
         if (s.pending.isEmpty() || s.saving) return
         _state.update { it.copy(saving = true) }
         viewModelScope.launch {
-            runCatching { repo.createDocument(s.pending, s.profile, s.name, s.categoryId) }
+            runCatching { repo.createDocument(s.pending, s.profile, s.name.ifBlank { defaultName }, s.categoryId) }
                 .onSuccess { id ->
                     _state.update { it.copy(pending = emptyList(), saving = false) }
                     onSaved(id)
                 }
-                .onFailure { e -> _state.update { it.copy(saving = false, error = "Enregistrement impossible : ${e.message}") } }
+                .onFailure { e -> _state.update { it.copy(saving = false, error = UiText.of(R.string.scan_save_failed, e.toUiText())) } }
         }
     }
 
@@ -95,7 +97,7 @@ class ScanViewModel(private val repo: DocumentRepository) : ViewModel() {
 // ---------------- Édition ----------------
 
 sealed interface EditEvent {
-    data class Message(val text: String) : EditEvent
+    data class Message(val text: UiText) : EditEvent
     data class Share(val uri: Uri) : EditEvent
     data object Closed : EditEvent
 }
@@ -130,37 +132,38 @@ class EditViewModel(private val repo: DocumentRepository, private val documentId
     }
 
     fun recognizeAgain(page: Page) = op { repo.clearText(page); recognize() }
-    suspend fun documentText(): String =
-        pages.value.mapIndexedNotNull { i, p -> p.ocrText?.takeIf { it.isNotBlank() }?.let { "— Page ${i + 1} —\n$it" } }
+    /** Texte de toutes les pages ; [pageHeader] donne le titre traduit de chaque page. */
+    fun documentText(pageHeader: (Int) -> String): String =
+        pages.value.mapIndexedNotNull { i, p -> p.ocrText?.takeIf { it.isNotBlank() }?.let { "${pageHeader(i + 1)}\n$it" } }
             .joinToString("\n\n")
 
     private val _events = Channel<EditEvent>(Channel.BUFFERED)
     val events: Flow<EditEvent> = _events.receiveAsFlow()
 
-    private fun op(success: String? = null, showBusy: Boolean = false, block: suspend () -> Unit) {
+    private fun op(success: UiText? = null, showBusy: Boolean = false, block: suspend () -> Unit) {
         viewModelScope.launch {
             if (showBusy) _busy.value = true
             runCatching { block() }
                 .onSuccess { success?.let { _events.send(EditEvent.Message(it)) } }
-                .onFailure { _events.send(EditEvent.Message("Erreur : ${it.message ?: "inconnue"}")) }
+                .onFailure { _events.send(EditEvent.Message(it.toUiText())) }
             if (showBusy) _busy.value = false
         }
     }
 
     fun rotate(page: Page, delta: Int) = op { repo.rotate(page, delta); recognize() }
     fun setFilter(page: Page, filter: PageFilter) = op { repo.setFilter(page, filter) }
-    fun applyFilterToAll(filter: PageFilter) = op("Filtre « ${filter.label} » appliqué à toutes les pages") {
+    fun applyFilterToAll(filter: PageFilter) = op(UiText.of(R.string.edit_filter_applied_all, UiText.of(filter.labelRes))) {
         repo.setFilterForAll(documentId, filter)
     }
     fun move(from: Int, to: Int) = op { repo.movePage(documentId, from, to) }
-    fun deletePage(page: Page) = op("Page supprimée définitivement") { repo.deletePage(page) }
-    fun addPages(uris: List<Uri>) = op("${uris.size} page(s) ajoutée(s)", showBusy = true) { repo.addPages(documentId, uris); recognize() }
-    fun rename(name: String) = op("Document renommé") { repo.rename(documentId, name) }
+    fun deletePage(page: Page) = op(UiText.of(R.string.edit_page_deleted)) { repo.deletePage(page) }
+    fun addPages(uris: List<Uri>) = op(UiText.of(R.string.edit_pages_added, uris.size), showBusy = true) { repo.addPages(documentId, uris); recognize() }
+    fun rename(name: String) = op(UiText.of(R.string.edit_renamed)) { repo.rename(documentId, name) }
     fun setCategory(id: Long?) = op { repo.setCategory(documentId, id) }
-    fun setVault(inVault: Boolean) = op(if (inVault) "Rangé dans le coffre-fort" else "Retiré du coffre-fort") {
+    fun setVault(inVault: Boolean) = op(UiText.of(if (inVault) R.string.edit_moved_to_vault else R.string.edit_removed_from_vault)) {
         repo.setVault(documentId, inVault)
     }
-    fun merge(sourceId: Long) = op("Documents fusionnés", showBusy = true) { repo.merge(documentId, sourceId); recognize() }
+    fun merge(sourceId: Long) = op(UiText.of(R.string.edit_merged), showBusy = true) { repo.merge(documentId, sourceId); recognize() }
     suspend fun mergeCandidates(): List<Document> = repo.otherDocuments(documentId)
 
     fun deleteDocument() = op(showBusy = true) {
@@ -168,10 +171,10 @@ class EditViewModel(private val repo: DocumentRepository, private val documentId
         _events.send(EditEvent.Closed)
     }
 
-    fun exportPdf(target: Uri) = op("PDF enregistré", showBusy = true) { repo.exportPdf(documentId, target) }
+    fun exportPdf(target: Uri) = op(UiText.of(R.string.edit_pdf_saved), showBusy = true) { repo.exportPdf(documentId, target) }
     fun exportImages(tree: Uri, format: ExportFormat) = op(showBusy = true) {
         val n = repo.exportImages(documentId, tree, format)
-        _events.send(EditEvent.Message("$n image(s) ${format.label} enregistrée(s)"))
+        _events.send(EditEvent.Message(UiText.of(R.string.edit_images_saved, n, format.label)))
     }
 
     fun share() = op(showBusy = true) { _events.send(EditEvent.Share(repo.prepareSharePdf(documentId))) }
@@ -180,8 +183,8 @@ class EditViewModel(private val repo: DocumentRepository, private val documentId
 
 // ---------------- Bibliothèque ----------------
 
-enum class Period(val label: String, val days: Int?) {
-    ALL("Toutes dates", null), WEEK("7 derniers jours", 7), MONTH("30 derniers jours", 30), YEAR("12 derniers mois", 365)
+enum class Period(@androidx.annotation.StringRes val labelRes: Int, val days: Int?) {
+    ALL(R.string.period_all, null), WEEK(R.string.period_week, 7), MONTH(R.string.period_month, 30), YEAR(R.string.period_year, 365)
 }
 
 class LibraryViewModel(repo: DocumentRepository) : ViewModel() {
@@ -189,11 +192,18 @@ class LibraryViewModel(repo: DocumentRepository) : ViewModel() {
     val categoryId = MutableStateFlow<Long?>(null)
     val profile = MutableStateFlow<ScanProfile?>(null)
     val period = MutableStateFlow(Period.ALL)
+    /** Noms traduits (types et dossiers), fournis par l'écran pour la recherche. */
+    val profileLabels = MutableStateFlow<Map<ScanProfile, String>>(emptyMap())
+    val categoryLabels = MutableStateFlow<Map<String, String>>(emptyMap())
     val categories: StateFlow<List<Category>> = repo.categories.stateIn(this, emptyList())
 
+    private data class Filters(val q: String, val cat: Long?, val prof: ScanProfile?, val per: Period)
+
+    private val filters = combine(query, categoryId, profile, period) { q, cat, prof, per -> Filters(q, cat, prof, per) }
+
     val results: StateFlow<List<DocumentSummary>> = combine(
-        repo.summaries(vault = false), query, categoryId, profile, period,
-    ) { list, q, cat, prof, per ->
+        repo.summaries(vault = false), filters, profileLabels, categoryLabels,
+    ) { list, (q, cat, prof, per), pLabels, cLabels ->
         val since = per.days?.let {
             Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -it) }.timeInMillis
         }
@@ -205,8 +215,9 @@ class LibraryViewModel(repo: DocumentRepository) : ViewModel() {
                 (since == null || d.createdAt >= since) &&
                 (needle.isEmpty() ||
                     d.name.contains(needle, ignoreCase = true) ||
-                    d.profile.label.contains(needle, ignoreCase = true) ||
+                    pLabels[d.profile]?.contains(needle, ignoreCase = true) == true ||
                     s.categoryName?.contains(needle, ignoreCase = true) == true ||
+                    s.categoryName?.let(cLabels::get)?.contains(needle, ignoreCase = true) == true ||
                     formatDate(d.createdAt).contains(needle, ignoreCase = true) ||
                     s.fullText?.contains(needle, ignoreCase = true) == true)
         }
@@ -234,28 +245,29 @@ class SettingsViewModel(
     private val backupManager: com.securedoc.scanner.data.BackupManager,
 ) : ViewModel() {
     /** Texte de l'opération de sauvegarde en cours, ou null. */
-    private val _working = MutableStateFlow<String?>(null)
-    val working: StateFlow<String?> = _working.asStateFlow()
+    private val _working = MutableStateFlow<UiText?>(null)
+    val working: StateFlow<UiText?> = _working.asStateFlow()
 
     fun backup(target: Uri, password: CharArray) = viewModelScope.launch {
-        _working.value = "Création de la sauvegarde chiffrée…"
+        _working.value = UiText.of(R.string.backup_working)
         runCatching { backupManager.backup(target, password) }
-            .onSuccess { _message.value = "Sauvegarde créée : $it document(s). Gardez bien le mot de passe." }
-            .onFailure { _message.value = "Sauvegarde impossible : ${it.message}" }
+            .onSuccess { _message.value = UiText.of(R.string.backup_done, UiText.plural(R.plurals.documents_count, it)) }
+            .onFailure { _message.value = UiText.of(R.string.backup_failed, it.toUiText()) }
         password.fill(' ')
         _working.value = null
     }
 
     fun restore(source: Uri, password: CharArray) = viewModelScope.launch {
-        _working.value = "Restauration en cours…"
+        _working.value = UiText.of(R.string.restore_working)
         runCatching { backupManager.restore(source, password) }
             .onSuccess { r ->
-                _message.value = buildString {
-                    append("${r.imported} document(s) restauré(s)")
-                    if (r.skipped > 0) append(", ${r.skipped} déjà présent(s)")
+                _message.value = if (r.skipped > 0) {
+                    UiText.of(R.string.restore_done_with_skipped, r.imported, r.skipped)
+                } else {
+                    UiText.of(R.string.restore_done, r.imported)
                 }
             }
-            .onFailure { _message.value = it.message ?: "Restauration impossible" }
+            .onFailure { _message.value = it.toUiText() }
         password.fill(' ')
         _working.value = null
     }
@@ -263,26 +275,26 @@ class SettingsViewModel(
     private val _hasPin = MutableStateFlow(pinManager.hasPin())
     val hasPin: StateFlow<Boolean> = _hasPin.asStateFlow()
 
-    private val _message = MutableStateFlow<String?>(null)
-    val message: StateFlow<String?> = _message.asStateFlow()
+    private val _message = MutableStateFlow<UiText?>(null)
+    val message: StateFlow<UiText?> = _message.asStateFlow()
 
     fun setPin(pin: String) {
         pinManager.setPin(pin)
         _hasPin.value = true
         settings.setLockEnabled(true)
-        _message.value = "Code PIN enregistré, verrouillage activé"
+        _message.value = UiText.of(R.string.settings_pin_saved)
     }
 
     fun disableLock() {
         settings.setLockEnabled(false)
-        _message.value = "Verrouillage désactivé"
+        _message.value = UiText.of(R.string.settings_lock_disabled)
     }
 
     fun removePin() {
         pinManager.clearPin()
         settings.setLockEnabled(false)
         _hasPin.value = false
-        _message.value = "Code PIN supprimé"
+        _message.value = UiText.of(R.string.settings_pin_removed)
     }
 
     fun setTheme(mode: ThemeMode) = settings.setTheme(mode)
@@ -293,8 +305,8 @@ class SettingsViewModel(
 
     fun wipeAll() = viewModelScope.launch {
         runCatching { repo.wipeAll() }
-            .onSuccess { _message.value = "Tous les documents ont été effacés définitivement" }
-            .onFailure { _message.value = "Effacement incomplet : ${it.message}" }
+            .onSuccess { _message.value = UiText.of(R.string.settings_wiped) }
+            .onFailure { _message.value = UiText.of(R.string.settings_wipe_failed, it.toUiText()) }
     }
 
     fun consumeMessage() { _message.value = null }

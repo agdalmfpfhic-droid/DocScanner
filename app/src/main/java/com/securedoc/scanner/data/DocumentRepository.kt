@@ -21,7 +21,9 @@ import com.securedoc.scanner.imaging.BitmapIO
 import com.securedoc.scanner.imaging.ImageFilters
 import com.securedoc.scanner.imaging.TextReader
 import com.securedoc.scanner.pdf.PdfBuilder
+import com.securedoc.scanner.R
 import com.securedoc.scanner.security.EncryptedFileStore
+import com.securedoc.scanner.ui.UserError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -65,14 +67,15 @@ class DocumentRepository(
     suspend fun createDocument(
         uris: List<Uri>,
         profile: ScanProfile,
-        name: String?,
+        /** Nom choisi, ou nom par défaut déjà traduit par l'écran. */
+        name: String,
         categoryId: Long?,
     ): Long = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         val category = categoryId ?: categoryDao.byName(profile.defaultCategory)?.id
         val docId = documents.insert(
             Document(
-                name = name?.trim()?.takeIf { it.isNotEmpty() } ?: defaultName(profile, now),
+                name = name.trim(),
                 profile = profile,
                 categoryId = category,
                 createdAt = now,
@@ -134,7 +137,7 @@ class DocumentRepository(
 
     /** Aperçu d'une image pas encore enregistrée (résultat de scan / galerie). */
     suspend fun loadPreview(uri: Uri, maxSide: Int): Bitmap = withContext(Dispatchers.IO) {
-        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("Image illisible")
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw UserError(R.string.error_image_unreadable)
         BitmapIO.decodeSampled(bytes, maxSide)
     }
 
@@ -234,36 +237,36 @@ class DocumentRepository(
     // ---------- Export (local uniquement) ----------
 
     suspend fun writePdf(documentId: Long, out: OutputStream) {
-        val doc = documents.get(documentId) ?: error("Document introuvable")
+        val doc = documents.get(documentId) ?: throw UserError(R.string.error_document_missing)
         val list = pages.list(documentId)
-        require(list.isNotEmpty()) { "Ce document n'a aucune page" }
+        if (list.isEmpty()) throw UserError(R.string.error_document_empty)
         PdfBuilder.write(doc.profile, list.size, { i -> render(list[i], MAX_RENDER_SIDE) }, out)
     }
 
     /** Export PDF vers un fichier choisi par l'utilisateur (Storage Access Framework). */
     suspend fun exportPdf(documentId: Long, target: Uri) = withContext(Dispatchers.IO) {
-        val out = context.contentResolver.openOutputStream(target, "wt") ?: error("Écriture impossible")
+        val out = context.contentResolver.openOutputStream(target, "wt") ?: throw UserError(R.string.error_write_failed)
         out.use { writePdf(documentId, it) }
     }
 
     /** Export JPEG/PNG : une image par page, dans le dossier choisi par l'utilisateur. */
     suspend fun exportImages(documentId: Long, treeUri: Uri, format: ExportFormat): Int = withContext(Dispatchers.IO) {
-        val doc = documents.get(documentId) ?: error("Document introuvable")
+        val doc = documents.get(documentId) ?: throw UserError(R.string.error_document_missing)
         val list = pages.list(documentId)
         val resolver = context.contentResolver
         val parent = DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri))
         list.forEachIndexed { i, page ->
             val bytes = BitmapIO.encode(render(page, MAX_RENDER_SIDE), format, settings.quality.value.jpeg)
             val name = "${safeFileName(doc.name)}_${i + 1}.${format.extension}"
-            val uri = DocumentsContract.createDocument(resolver, parent, format.mime, name) ?: error("Création du fichier impossible")
-            resolver.openOutputStream(uri)?.use { it.write(bytes) } ?: error("Écriture impossible")
+            val uri = DocumentsContract.createDocument(resolver, parent, format.mime, name) ?: throw UserError(R.string.error_create_file)
+            resolver.openOutputStream(uri)?.use { it.write(bytes) } ?: throw UserError(R.string.error_write_failed)
         }
         list.size
     }
 
     /** PDF temporaire pour un partage confirmé par l'utilisateur ; effacé après le partage. */
     suspend fun prepareSharePdf(documentId: Long): Uri = withContext(Dispatchers.IO) {
-        val doc = documents.get(documentId) ?: error("Document introuvable")
+        val doc = documents.get(documentId) ?: throw UserError(R.string.error_document_missing)
         store.purgeShareCache()
         val file = File(store.shareDir, "${safeFileName(doc.name)}.pdf")
         FileOutputStream(file).use { writePdf(documentId, it) }
@@ -272,8 +275,6 @@ class DocumentRepository(
 
     fun purgeShareCache() = store.purgeShareCache()
 
-    private fun defaultName(profile: ScanProfile, time: Long): String =
-        "${profile.label} ${SimpleDateFormat("dd-MM-yyyy HH'h'mm", Locale.FRANCE).format(Date(time))}"
 
     private fun safeFileName(name: String) = name.replace(Regex("[\\\\/:*?\"<>|]"), "_").take(80)
 

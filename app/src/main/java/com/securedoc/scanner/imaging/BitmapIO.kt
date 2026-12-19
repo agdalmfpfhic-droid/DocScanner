@@ -6,7 +6,9 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
+import com.securedoc.scanner.R
 import com.securedoc.scanner.data.model.ExportFormat
+import com.securedoc.scanner.ui.UserError
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import kotlin.math.max
@@ -24,7 +26,7 @@ object BitmapIO {
         val bitmap = BitmapFactory.decodeByteArray(
             bytes, 0, bytes.size,
             BitmapFactory.Options().apply { inSampleSize = sample },
-        ) ?: error("Image illisible")
+        ) ?: throw UserError(R.string.error_image_unreadable)
         return scaleDown(bitmap, maxSide)
     }
 
@@ -52,7 +54,7 @@ object BitmapIO {
      * métadonnées EXIF (position GPS, modèle d'appareil…).
      */
     fun normalize(resolver: ContentResolver, uri: Uri, maxSide: Int, quality: Int): NormalizedImage {
-        val raw = resolver.openInputStream(uri)?.use { it.readBytes() } ?: error("Impossible de lire l'image")
+        val raw = resolver.openInputStream(uri)?.use { it.readBytes() } ?: throw UserError(R.string.error_image_open)
         val orientation = runCatching { ExifInterface(ByteArrayInputStream(raw)).rotationDegrees }.getOrDefault(0)
         val bitmap = rotate(decodeSampled(raw, maxSide), orientation)
         val out = ByteArrayOutputStream()

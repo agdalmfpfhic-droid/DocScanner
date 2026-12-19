@@ -2,6 +2,8 @@
 
 package com.securedoc.scanner.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import com.securedoc.scanner.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -51,7 +53,7 @@ fun HomeScreen(
     val vm = appViewModel { HomeViewModel(it.repository) }
     val recent by vm.recent.collectAsStateWithLifecycle()
 
-    Scaffold(topBar = { TopAppBar(title = { Text("SecureDoc Scanner") }) }) { padding ->
+    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }) }) { padding ->
         LazyColumn(
             contentPadding = PaddingValues(
                 start = 16.dp, end = 16.dp,
@@ -67,24 +69,24 @@ fun HomeScreen(
                 ) {
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
-                            "Numérisez sans limite, sans publicité",
+                            stringResource(R.string.home_tagline),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                         Button(onClick = onScan, modifier = Modifier.fillMaxWidth().height(56.dp)) {
                             Icon(Icons.Filled.DocumentScanner, null)
                             Spacer(Modifier.size(10.dp))
-                            Text("Scanner", style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.action_scan), style = MaterialTheme.typography.titleMedium)
                         }
                         OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth()) {
                             Icon(Icons.Filled.PhotoLibrary, null)
                             Spacer(Modifier.size(8.dp))
-                            Text("Importer depuis la galerie")
+                            Text(stringResource(R.string.home_import_gallery))
                         }
                         OutlinedButton(onClick = onQr, modifier = Modifier.fillMaxWidth()) {
                             Icon(Icons.Filled.QrCodeScanner, null)
                             Spacer(Modifier.size(8.dp))
-                            Text("Lire un QR code")
+                            Text(stringResource(R.string.qr_title))
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(
@@ -92,7 +94,7 @@ fun HomeScreen(
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
                             Text(
-                                "Tout reste chiffré sur ce téléphone. Aucune connexion internet.",
+                                stringResource(R.string.home_privacy_line),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
@@ -105,16 +107,16 @@ fun HomeScreen(
                     Modifier.fillMaxWidth().padding(top = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Documents récents", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    if (recent.isNotEmpty()) TextButton(onClick = onSeeAll) { Text("Tout voir") }
+                    Text(stringResource(R.string.home_recent), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    if (recent.isNotEmpty()) TextButton(onClick = onSeeAll) { Text(stringResource(R.string.home_see_all)) }
                 }
             }
             if (recent.isEmpty()) {
                 item {
                     EmptyState(
                         Icons.Filled.DocumentScanner,
-                        "Aucun document pour l'instant",
-                        "Touchez « Scanner » pour numériser votre premier document.",
+                        stringResource(R.string.home_empty_title),
+                        stringResource(R.string.home_empty_body),
                     )
                 }
             }

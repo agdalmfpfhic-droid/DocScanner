@@ -2,6 +2,11 @@
 
 package com.securedoc.scanner.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import com.securedoc.scanner.R
+import com.securedoc.scanner.ui.UiText
+import com.securedoc.scanner.ui.asString
+import com.securedoc.scanner.ui.toUiText
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
@@ -83,11 +88,11 @@ class QrViewModel : ViewModel() {
     private val _reading = MutableStateFlow(false)
     val reading: StateFlow<Boolean> = _reading.asStateFlow()
 
-    private val _message = MutableStateFlow<String?>(null)
-    val message: StateFlow<String?> = _message.asStateFlow()
+    private val _message = MutableStateFlow<UiText?>(null)
+    val message: StateFlow<UiText?> = _message.asStateFlow()
 
     fun add(result: QrResult) = _results.update { listOf(result) + it.filter { r -> r.raw != result.raw } }
-    fun show(message: String) { _message.value = message }
+    fun show(message: UiText) { _message.value = message }
     fun consumeMessage() { _message.value = null }
 
     fun readPhoto(context: Context, uri: Uri) {
@@ -97,14 +102,13 @@ class QrViewModel : ViewModel() {
             runCatching { QrImageReader.read(context.applicationContext, uri) }
                 .onSuccess { found ->
                     if (found.isEmpty()) {
-                        _message.value = "Aucun code trouvé sur cette photo. Choisissez une photo nette, " +
-                            "où le code est entier, bien éclairé et assez grand."
+                        _message.value = UiText.of(R.string.qr_none_found)
                     } else {
                         found.reversed().forEach(::add)
-                        if (found.size > 1) _message.value = "${found.size} codes trouvés sur la photo"
+                        if (found.size > 1) _message.value = UiText.of(R.string.qr_many_found, found.size)
                     }
                 }
-                .onFailure { _message.value = it.message ?: "Lecture impossible" }
+                .onFailure { _message.value = it.toUiText() }
             _reading.value = false
         }
     }
@@ -128,7 +132,7 @@ fun QrScreen(onBack: () -> Unit) {
     }
 
     LaunchedEffect(message) {
-        message?.let { snackbar.showSnackbar(it); vm.consumeMessage() }
+        message?.let { snackbar.showSnackbar(it.resolve(context)); vm.consumeMessage() }
     }
 
     fun copy(label: String, text: String, sensitive: Boolean = false) {
@@ -137,20 +141,20 @@ fun QrScreen(onBack: () -> Unit) {
             clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
         }
         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
-        scope.launch { snackbar.showSnackbar("$label copié") }
+        scope.launch { snackbar.showSnackbar(context.getString(R.string.copied_label, label)) }
     }
 
     fun launchExternal(intent: Intent) {
         lock.expectExternal()
         runCatching { context.startActivity(intent) }
-            .onFailure { scope.launch { snackbar.showSnackbar("Aucune application ne peut ouvrir ce contenu") } }
+            .onFailure { scope.launch { snackbar.showSnackbar(context.getString(R.string.qr_no_app)) } }
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Lire un QR code") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
+                title = { Text(stringResource(R.string.qr_title)) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -169,7 +173,7 @@ fun QrScreen(onBack: () -> Unit) {
                     Button(onClick = scanWithCamera, modifier = Modifier.fillMaxWidth().height(56.dp)) {
                         Icon(Icons.Filled.QrCodeScanner, null)
                         Spacer(Modifier.size(10.dp))
-                        Text("Scanner avec la caméra", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.qr_scan_camera), style = MaterialTheme.typography.titleMedium)
                     }
                     OutlinedButton(
                         onClick = {
@@ -182,37 +186,36 @@ fun QrScreen(onBack: () -> Unit) {
                         if (reading) {
                             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.size(8.dp))
-                            Text("Lecture de la photo…")
+                            Text(stringResource(R.string.qr_reading_photo))
                         } else {
                             Icon(Icons.Filled.Image, null)
                             Spacer(Modifier.size(8.dp))
-                            Text("Lire depuis une photo")
+                            Text(stringResource(R.string.qr_from_photo))
                         }
                     }
                     Text(
-                        "Lit les QR codes, Data Matrix et codes-barres. La lecture se fait sur le téléphone ; " +
-                            "les codes lus ne sont pas enregistrés.",
+                        stringResource(R.string.qr_help),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
             if (results.isNotEmpty()) {
-                item { Text("Codes lus", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
+                item { Text(stringResource(R.string.qr_results), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
             }
             items(results, key = { it.raw + it.time }) { r ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            "${r.kind.label} · ${r.format}",
+                            stringResource(r.kind.labelRes) + " · " + r.format.asString(),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
                         if (r.kind == QrKind.WIFI) {
-                            Text("Réseau : ${r.wifiSsid ?: "?"}", style = MaterialTheme.typography.bodyLarge)
+                            Text(stringResource(R.string.qr_wifi_network, r.wifiSsid ?: "?"), style = MaterialTheme.typography.bodyLarge)
                             r.wifiPassword?.takeIf { it.isNotEmpty() }?.let {
                                 SelectionContainer {
-                                    Text("Mot de passe : $it", fontFamily = FontFamily.Monospace)
+                                    Text(stringResource(R.string.qr_wifi_password, it), fontFamily = FontFamily.Monospace)
                                 }
                             }
                         } else {
@@ -221,26 +224,26 @@ fun QrScreen(onBack: () -> Unit) {
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(onClick = { copy("Texte", r.raw) }) {
+                            TextButton(onClick = { copy(context.getString(R.string.qr_kind_text), r.raw) }) {
                                 Icon(Icons.Filled.ContentCopy, null, Modifier.size(18.dp))
-                                Spacer(Modifier.size(6.dp)); Text("Copier")
+                                Spacer(Modifier.size(6.dp)); Text(stringResource(R.string.action_copy))
                             }
                             when {
                                 r.kind == QrKind.WIFI && !r.wifiPassword.isNullOrEmpty() ->
-                                    TextButton(onClick = { copy("Mot de passe", r.wifiPassword, sensitive = true) }) {
-                                        Text("Copier le mot de passe")
+                                    TextButton(onClick = { copy(context.getString(R.string.password), r.wifiPassword, sensitive = true) }) {
+                                        Text(stringResource(R.string.qr_copy_password))
                                     }
                                 r.kind == QrKind.URL || r.url != null ->
                                     TextButton(onClick = { linkToOpen = r.url ?: r.raw }) {
                                         Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(18.dp))
-                                        Spacer(Modifier.size(6.dp)); Text("Ouvrir")
+                                        Spacer(Modifier.size(6.dp)); Text(stringResource(R.string.action_open))
                                     }
                                 r.kind == QrKind.PHONE ->
                                     TextButton(onClick = {
                                         launchExternal(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + r.raw.removePrefix("tel:").removePrefix("TEL:"))))
                                     }) {
                                         Icon(Icons.Filled.Call, null, Modifier.size(18.dp))
-                                        Spacer(Modifier.size(6.dp)); Text("Appeler")
+                                        Spacer(Modifier.size(6.dp)); Text(stringResource(R.string.action_call))
                                     }
                             }
                         }
@@ -254,13 +257,12 @@ fun QrScreen(onBack: () -> Unit) {
     linkToOpen?.let { link ->
         AlertDialog(
             onDismissRequest = { linkToOpen = null },
-            title = { Text("Ouvrir ce lien ?") },
+            title = { Text(stringResource(R.string.qr_open_link_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SelectionContainer { Text(link, fontFamily = FontFamily.Monospace) }
                     Text(
-                        "Vérifiez l'adresse avant d'ouvrir. N'entrez jamais de mot de passe ou de code bancaire " +
-                            "sur un site ouvert depuis un QR code inconnu.",
+                        stringResource(R.string.qr_open_link_warning),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -270,9 +272,9 @@ fun QrScreen(onBack: () -> Unit) {
                     val uri = Uri.parse(if (link.contains("://")) link else "https://$link")
                     linkToOpen = null
                     launchExternal(Intent(Intent.ACTION_VIEW, uri))
-                }) { Text("Ouvrir dans le navigateur") }
+                }) { Text(stringResource(R.string.qr_open_in_browser)) }
             },
-            dismissButton = { TextButton(onClick = { linkToOpen = null }) { Text("Annuler") } },
+            dismissButton = { TextButton(onClick = { linkToOpen = null }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }

@@ -9,6 +9,7 @@ import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import com.securedoc.scanner.R
 
 /**
  * Déverrouillage par empreinte / visage, avec repli sur le code, le schéma
@@ -48,7 +49,7 @@ object BiometricHelper {
         )
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle(title)
-            .setSubtitle("Empreinte, visage, code ou schéma de l'appareil")
+            .setSubtitle(activity.getString(R.string.biometric_subtitle))
             .setAllowedAuthenticators(authenticators)
             .build()
         prompt.authenticate(info)

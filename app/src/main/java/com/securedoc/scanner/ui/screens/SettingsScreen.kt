@@ -2,6 +2,16 @@
 
 package com.securedoc.scanner.ui.screens
 
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.core.os.LocaleListCompat
+import com.securedoc.scanner.R
+import com.securedoc.scanner.data.model.AppLanguage
+import com.securedoc.scanner.ui.asString
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,18 +61,6 @@ import com.securedoc.scanner.security.PinManager
 import com.securedoc.scanner.ui.SettingsViewModel
 import com.securedoc.scanner.ui.appViewModel
 
-const val PRIVACY_POLICY = """Vos documents restent sur votre téléphone.
-
-• SecureDoc Scanner n'a pas accès à internet : l'application ne déclare aucune permission réseau. Aucune image, aucun PDF, aucun texte et aucune métadonnée n'est envoyé à un serveur.
-• Le scan est réalisé par ML Kit Document Scanner, dans les services Google Play de l'appareil. Le traitement des images se fait sur le téléphone.
-• Les pages sont chiffrées (AES-256) et la base de données est chiffrée par SQLCipher. Les clés sont protégées par Android Keystore.
-• Pas de compte, pas de publicité, pas de statistiques d'usage, pas de télémétrie.
-• Aucune sauvegarde cloud automatique : les données sont exclues des sauvegardes Android.
-• Un document ne quitte l'appareil que si vous l'exportez vers un dossier de votre choix ou le partagez vous-même, après confirmation.
-• Le texte reconnu (OCR) et les QR codes sont lus sur le téléphone. Le texte reconnu est stocké dans la base chiffrée.
-• Une sauvegarde n'est créée que si vous la demandez, chiffrée par votre mot de passe, à l'emplacement que vous choisissez.
-• Les métadonnées EXIF (position GPS, modèle d'appareil) sont supprimées des images enregistrées.
-• « Effacer tous les documents » ou la désinstallation de l'application suppriment toutes les données."""
 
 @Composable
 fun SettingsScreen() {
@@ -97,20 +95,20 @@ fun SettingsScreen() {
     val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(message) {
-        message?.let { snackbar.showSnackbar(it); vm.consumeMessage() }
+        message?.let { snackbar.showSnackbar(it.resolve(context)); vm.consumeMessage() }
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Paramètres") }) },
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_settings)) }) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
         ) {
-            Section("Sécurité")
+            Section(stringResource(R.string.settings_security))
             ListItem(
-                headlineContent = { Text("Verrouiller l'application") },
-                supportingContent = { Text("Code PIN demandé à l'ouverture et après 15 s en arrière-plan") },
+                headlineContent = { Text(stringResource(R.string.settings_lock_app)) },
+                supportingContent = { Text(stringResource(R.string.settings_lock_app_help)) },
                 trailingContent = {
                     Switch(
                         checked = lockEnabled && hasPin,
@@ -119,16 +117,15 @@ fun SettingsScreen() {
                 },
             )
             ListItem(
-                headlineContent = { Text(if (hasPin) "Modifier le code PIN" else "Définir un code PIN") },
-                supportingContent = { Text("4 à 8 chiffres. Protège aussi le coffre-fort.") },
+                headlineContent = { Text(stringResource(if (hasPin) R.string.settings_change_pin else R.string.settings_set_pin)) },
+                supportingContent = { Text(stringResource(R.string.settings_pin_help)) },
                 modifier = Modifier.clickable { showPinDialog = true },
             )
             ListItem(
-                headlineContent = { Text("Biométrie ou verrouillage de l'appareil") },
+                headlineContent = { Text(stringResource(R.string.settings_biometric)) },
                 supportingContent = {
                     Text(
-                        if (biometricAvailable) "Empreinte, visage, ou le code / schéma de votre téléphone"
-                        else "Aucune empreinte ni verrouillage d'écran configuré sur ce téléphone"
+                        stringResource(if (biometricAvailable) R.string.settings_biometric_help else R.string.settings_biometric_none)
                     )
                 },
                 trailingContent = {
@@ -136,75 +133,73 @@ fun SettingsScreen() {
                 },
             )
             ListItem(
-                headlineContent = { Text("Captures d'écran bloquées") },
-                supportingContent = { Text("Toujours actif. Le contenu est aussi masqué dans les applications récentes.") },
+                headlineContent = { Text(stringResource(R.string.settings_screenshots)) },
+                supportingContent = { Text(stringResource(R.string.settings_screenshots_help)) },
             )
             if (lockEnabled && hasPin) {
                 ListItem(
-                    headlineContent = { Text("Verrouiller maintenant") },
+                    headlineContent = { Text(stringResource(R.string.settings_lock_now)) },
                     modifier = Modifier.clickable { vm.lockNow() },
                 )
             }
             if (hasPin) {
                 ListItem(
-                    headlineContent = { Text("Supprimer le code PIN") },
-                    supportingContent = { Text("Désactive aussi le verrouillage") },
+                    headlineContent = { Text(stringResource(R.string.settings_remove_pin)) },
+                    supportingContent = { Text(stringResource(R.string.settings_remove_pin_help)) },
                     modifier = Modifier.clickable { vm.removePin() },
                 )
             }
             ListItem(
-                headlineContent = { Text("Effacer tous les documents", color = MaterialTheme.colorScheme.error) },
-                supportingContent = { Text("Suppression sécurisée et définitive de toutes les pages") },
+                headlineContent = { Text(stringResource(R.string.settings_wipe), color = MaterialTheme.colorScheme.error) },
+                supportingContent = { Text(stringResource(R.string.settings_wipe_help)) },
                 modifier = Modifier.clickable { showWipeDialog = true },
             )
 
-            Section("Sauvegarde")
+            Section(stringResource(R.string.settings_backup))
             if (working != null) {
                 ListItem(
-                    headlineContent = { Text(working ?: "") },
+                    headlineContent = { Text(working?.asString() ?: "") },
                     leadingContent = { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) },
                 )
             }
             ListItem(
-                headlineContent = { Text("Créer une sauvegarde chiffrée") },
-                supportingContent = { Text("Tous les documents dans un seul fichier protégé par un mot de passe, à ranger où vous voulez (clé USB, ordinateur, Drive…)") },
+                headlineContent = { Text(stringResource(R.string.settings_backup_create)) },
+                supportingContent = { Text(stringResource(R.string.settings_backup_create_help)) },
                 modifier = Modifier.clickable(enabled = working == null) { askBackupPassword = true },
             )
             ListItem(
-                headlineContent = { Text("Restaurer une sauvegarde") },
-                supportingContent = { Text("Ajoute les documents d'un fichier .sdbak. Les documents déjà présents sont conservés.") },
+                headlineContent = { Text(stringResource(R.string.settings_backup_restore)) },
+                supportingContent = { Text(stringResource(R.string.settings_backup_restore_help)) },
                 modifier = Modifier.clickable(enabled = working == null) {
                     lock.expectExternal()
                     openBackupFile.launch(arrayOf("*/*"))
                 },
             )
 
-            Section("Documents")
-            Labeled("Format d'export par défaut") {
+            Section(stringResource(R.string.settings_documents))
+            Labeled(stringResource(R.string.settings_default_format)) {
                 Segmented(ExportFormat.entries, format, { it.label }, vm::setFormat)
             }
-            Labeled("Qualité d'image") {
-                Segmented(ImageQuality.entries, quality, { it.label }, vm::setQuality)
+            Labeled(stringResource(R.string.settings_quality)) {
+                Segmented(ImageQuality.entries, quality, { stringResource(it.labelRes) }, vm::setQuality)
             }
 
-            Section("Apparence")
-            Labeled("Thème") {
-                Segmented(ThemeMode.entries, theme, { it.label }, vm::setTheme)
+            Section(stringResource(R.string.settings_appearance))
+            Labeled(stringResource(R.string.settings_theme)) {
+                Segmented(ThemeMode.entries, theme, { stringResource(it.labelRes) }, vm::setTheme)
             }
-            ListItem(
-                headlineContent = { Text("Langue") },
-                supportingContent = { Text("Français (seule langue de cette version)") },
-            )
+            Section(stringResource(R.string.settings_language))
+            LanguagePicker()
 
-            Section("Confidentialité")
+            Section(stringResource(R.string.settings_privacy))
             ListItem(
-                headlineContent = { Text("Politique de confidentialité") },
-                supportingContent = { Text("Vos documents restent sur l'appareil") },
+                headlineContent = { Text(stringResource(R.string.settings_privacy_policy)) },
+                supportingContent = { Text(stringResource(R.string.settings_privacy_policy_help)) },
                 modifier = Modifier.clickable { showPrivacy = true },
             )
             ListItem(
-                headlineContent = { Text("SecureDoc Scanner 1.0.0") },
-                supportingContent = { Text("Sans publicité · sans compte · hors ligne") },
+                headlineContent = { Text(stringResource(R.string.app_name) + " 1.0.0") },
+                supportingContent = { Text(stringResource(R.string.settings_about_help)) },
             )
         }
     }
@@ -217,9 +212,9 @@ fun SettingsScreen() {
     }
     if (showWipeDialog) {
         ConfirmDialog(
-            title = "Effacer tous les documents ?",
-            body = "Toutes les pages, y compris celles du coffre-fort, sont écrasées puis supprimées. Cette action est irréversible.",
-            confirm = "Tout effacer",
+            title = stringResource(R.string.settings_wipe_title),
+            body = stringResource(R.string.settings_wipe_body),
+            confirm = stringResource(R.string.settings_wipe_confirm),
             onDismiss = { showWipeDialog = false },
             onConfirm = { vm.wipeAll(); showWipeDialog = false },
         )
@@ -232,8 +227,8 @@ fun SettingsScreen() {
                 askBackupPassword = false
                 backupPassword = pw
                 lock.expectExternal()
-                val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.FRANCE).format(java.util.Date())
-                createBackupFile.launch("SecureDoc-sauvegarde-$date.${com.securedoc.scanner.data.BackupManager.EXTENSION}")
+                val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date())
+                createBackupFile.launch("SecureDoc-backup-$date.${com.securedoc.scanner.data.BackupManager.EXTENSION}")
             },
         )
     }
@@ -247,9 +242,9 @@ fun SettingsScreen() {
     if (showPrivacy) {
         AlertDialog(
             onDismissRequest = { showPrivacy = false },
-            title = { Text("Confidentialité") },
-            text = { Text(PRIVACY_POLICY, modifier = Modifier.verticalScroll(rememberScrollState())) },
-            confirmButton = { TextButton(onClick = { showPrivacy = false }) { Text("Fermer") } },
+            title = { Text(stringResource(R.string.settings_privacy)) },
+            text = { Text(stringResource(R.string.privacy_policy), modifier = Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = { TextButton(onClick = { showPrivacy = false }) { Text(stringResource(R.string.action_close)) } },
         )
     }
 }
@@ -273,7 +268,7 @@ private fun Labeled(label: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
+private fun <T> Segmented(options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit) {
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         options.forEachIndexed { i, o ->
             SegmentedButton(
@@ -293,13 +288,13 @@ private fun SetPinDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     val matches = pin == confirm
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Code PIN") },
+        title = { Text(stringResource(R.string.pin_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = pin,
                     onValueChange = { if (it.length <= 8 && it.all(Char::isDigit)) pin = it },
-                    label = { Text("Nouveau code (4 à 8 chiffres)") },
+                    label = { Text(stringResource(R.string.pin_new)) },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     singleLine = true,
@@ -307,24 +302,24 @@ private fun SetPinDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
                 OutlinedTextField(
                     value = confirm,
                     onValueChange = { if (it.length <= 8 && it.all(Char::isDigit)) confirm = it },
-                    label = { Text("Confirmer le code") },
+                    label = { Text(stringResource(R.string.pin_confirm)) },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     singleLine = true,
                     isError = confirm.isNotEmpty() && !matches,
-                    supportingText = { if (confirm.isNotEmpty() && !matches) Text("Les deux codes sont différents") },
+                    supportingText = { if (confirm.isNotEmpty() && !matches) Text(stringResource(R.string.pin_mismatch)) },
                 )
                 Card {
                     Text(
-                        "Notez-le : sans ce code ni biométrie, les documents ne sont plus accessibles.",
+                        stringResource(R.string.pin_warning),
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(12.dp),
                     )
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onConfirm(pin) }, enabled = valid && matches) { Text("Enregistrer") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
+        confirmButton = { TextButton(onClick = { onConfirm(pin) }, enabled = valid && matches) { Text(stringResource(R.string.action_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
@@ -337,13 +332,13 @@ private fun BackupPasswordDialog(creating: Boolean, onDismiss: () -> Unit, onCon
     val matches = !creating || password == confirm
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (creating) "Mot de passe de la sauvegarde" else "Mot de passe de la sauvegarde à restaurer") },
+        title = { Text(stringResource(if (creating) R.string.backup_password_title else R.string.restore_password_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text(if (creating) "Mot de passe ($min caractères minimum)" else "Mot de passe") },
+                    label = { Text(if (creating) stringResource(R.string.backup_password_min, min) else stringResource(R.string.password)) },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     singleLine = true,
@@ -352,16 +347,16 @@ private fun BackupPasswordDialog(creating: Boolean, onDismiss: () -> Unit, onCon
                     OutlinedTextField(
                         value = confirm,
                         onValueChange = { confirm = it },
-                        label = { Text("Confirmer le mot de passe") },
+                        label = { Text(stringResource(R.string.backup_password_confirm)) },
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         singleLine = true,
                         isError = confirm.isNotEmpty() && !matches,
-                        supportingText = { if (confirm.isNotEmpty() && !matches) Text("Les deux mots de passe sont différents") },
+                        supportingText = { if (confirm.isNotEmpty() && !matches) Text(stringResource(R.string.backup_password_mismatch)) },
                     )
                     Card {
                         Text(
-                            "Notez ce mot de passe. Sans lui, personne ne peut ouvrir la sauvegarde, pas même vous.",
+                            stringResource(R.string.backup_password_warning),
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.padding(12.dp),
                         )
@@ -373,8 +368,37 @@ private fun BackupPasswordDialog(creating: Boolean, onDismiss: () -> Unit, onCon
             TextButton(
                 onClick = { onConfirm(password.toCharArray()) },
                 enabled = (if (creating) longEnough else password.isNotEmpty()) && matches,
-            ) { Text(if (creating) "Choisir l'emplacement" else "Restaurer") }
+            ) { Text(stringResource(if (creating) R.string.backup_choose_location else R.string.backup_restore_action)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
+}
+
+/** Choix de la langue de l'interface (Android 13+ : aussi dans les réglages système de l'appli). */
+@Composable
+private fun LanguagePicker() {
+    val current = remember { AppCompatDelegate.getApplicationLocales().toLanguageTags() }
+    val selected = AppLanguage.entries.firstOrNull {
+        it.tag.isNotEmpty() && current.startsWith(it.tag.substringBefore('-'))
+    } ?: AppLanguage.SYSTEM
+    Column(Modifier.selectableGroup()) {
+        AppLanguage.entries.forEach { lang ->
+            ListItem(
+                headlineContent = { Text(stringResource(lang.labelRes)) },
+                leadingContent = { RadioButton(selected = lang == selected, onClick = null) },
+                modifier = Modifier.selectable(
+                    selected = lang == selected,
+                    role = Role.RadioButton,
+                    onClick = {
+                        if (lang != selected) {
+                            AppCompatDelegate.setApplicationLocales(
+                                if (lang == AppLanguage.SYSTEM) LocaleListCompat.getEmptyLocaleList()
+                                else LocaleListCompat.forLanguageTags(lang.tag)
+                            )
+                        }
+                    },
+                ),
+            )
+        }
+    }
 }

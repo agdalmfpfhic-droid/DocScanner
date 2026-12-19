@@ -2,6 +2,8 @@
 
 package com.securedoc.scanner.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import com.securedoc.scanner.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -67,8 +69,8 @@ fun VaultScreen(onOpen: (Long) -> Unit, onScan: () -> Unit, onOpenSettings: () -
     if (!unlocked) {
         if (canProtect) {
             AuthGate(
-                title = "Coffre-fort",
-                subtitle = "Code PIN requis pour ouvrir le coffre",
+                title = stringResource(R.string.tab_vault),
+                subtitle = stringResource(R.string.vault_auth_subtitle),
                 onUnlocked = vm::unlock,
             )
         } else {
@@ -79,15 +81,15 @@ fun VaultScreen(onOpen: (Long) -> Unit, onScan: () -> Unit, onOpenSettings: () -
             ) {
                 Icon(Icons.Filled.Shield, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.height(16.dp))
-                Text("Protégez votre coffre-fort", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+                Text(stringResource(R.string.vault_protect_title), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Définissez un code PIN pour ranger vos pièces d'identité et cartes bancaires à l'abri.",
+                    stringResource(R.string.vault_protect_body),
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(24.dp))
-                Button(onClick = onOpenSettings) { Text("Définir un code PIN") }
+                Button(onClick = onOpenSettings) { Text(stringResource(R.string.settings_set_pin)) }
             }
         }
         return
@@ -96,9 +98,9 @@ fun VaultScreen(onOpen: (Long) -> Unit, onScan: () -> Unit, onOpenSettings: () -
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Coffre-fort") },
+                title = { Text(stringResource(R.string.tab_vault)) },
                 actions = {
-                    IconButton(onClick = vm::lock) { Icon(Icons.Filled.Lock, "Refermer le coffre") }
+                    IconButton(onClick = vm::lock) { Icon(Icons.Filled.Lock, stringResource(R.string.vault_close)) }
                 },
             )
         },
@@ -106,7 +108,7 @@ fun VaultScreen(onOpen: (Long) -> Unit, onScan: () -> Unit, onOpenSettings: () -
             ExtendedFloatingActionButton(
                 onClick = onScan,
                 icon = { Icon(Icons.Filled.AddAPhoto, null) },
-                text = { Text("Scanner une pièce") },
+                text = { Text(stringResource(R.string.vault_scan_item)) },
             )
         },
     ) { padding ->
@@ -127,7 +129,7 @@ fun VaultScreen(onOpen: (Long) -> Unit, onScan: () -> Unit, onOpenSettings: () -
                     Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Icon(Icons.Filled.LockOpen, null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
                         Text(
-                            "Coffre ouvert. Il se referme dès que vous quittez cet onglet ou l'application.",
+                            stringResource(R.string.vault_open_notice),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onTertiaryContainer,
                         )
@@ -138,15 +140,15 @@ fun VaultScreen(onOpen: (Long) -> Unit, onScan: () -> Unit, onOpenSettings: () -
                 item {
                     EmptyState(
                         Icons.Filled.Shield,
-                        "Coffre-fort vide",
-                        "Les scans de CIN, passeport, permis et carte bancaire sont rangés ici automatiquement.",
+                        stringResource(R.string.vault_empty_title),
+                        stringResource(R.string.vault_empty_body),
                     )
                 }
             }
             items(items, key = { it.document.id }) { s ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        s.document.profile.secureKind?.label ?: "Document sensible",
+                        stringResource(s.document.profile.secureKind?.labelRes ?: R.string.secure_other),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.tertiary,
                     )

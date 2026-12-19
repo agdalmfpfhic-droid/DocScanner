@@ -10,7 +10,9 @@ import com.securedoc.scanner.data.model.PageFilter
 import com.securedoc.scanner.data.model.ScanProfile
 import com.securedoc.scanner.data.model.SecureItem
 import com.securedoc.scanner.data.model.SecureKind
+import com.securedoc.scanner.R
 import com.securedoc.scanner.security.EncryptedFileStore
+import com.securedoc.scanner.ui.UserError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -36,8 +38,8 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
-class WrongPasswordException : Exception("Mot de passe incorrect, ou fichier de sauvegarde abîmé.")
-class NotABackupException : Exception("Ce fichier n'est pas une sauvegarde SecureDoc.")
+class WrongPasswordException : UserError(R.string.backup_error_password)
+class NotABackupException : UserError(R.string.backup_error_not_backup)
 
 data class RestoreReport(val imported: Int, val skipped: Int)
 
@@ -63,7 +65,7 @@ class BackupManager(
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
         val key = deriveKey(password, salt, ITERATIONS)
 
-        val out = context.contentResolver.openOutputStream(target, "wt") ?: error("Écriture impossible à cet emplacement")
+        val out = context.contentResolver.openOutputStream(target, "wt") ?: throw UserError(R.string.error_write_failed)
         out.use { raw ->
             val header = DataOutputStream(raw)
             header.write(MAGIC)
@@ -134,7 +136,7 @@ class BackupManager(
     }
 
     suspend fun restore(source: Uri, password: CharArray): RestoreReport = withContext(Dispatchers.IO) {
-        val input = context.contentResolver.openInputStream(source) ?: error("Impossible d'ouvrir ce fichier")
+        val input = context.contentResolver.openInputStream(source) ?: throw UserError(R.string.backup_error_open)
         val written = mutableMapOf<String, File>()
         try {
             val manifest: JSONObject = input.use { raw ->
@@ -332,7 +334,7 @@ private class ChunkedDecryptInputStream(
         while (pos >= current.size) {
             if (finished) return false
             val last = try { input.readUnsignedByte() } catch (e: EOFException) {
-                throw IllegalStateException("Fichier de sauvegarde incomplet.")
+                throw UserError(R.string.backup_error_truncated)
             }
             val size = input.readInt()
             if (size !in 16..(CHUNK + 16)) throw NotABackupException()
