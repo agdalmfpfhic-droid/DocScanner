@@ -225,11 +225,11 @@ fun CropEditor(
 
         // Proportions
         if (profileRatio != null) {
+            val chipColors = FilterChipDefaults.filterChipColors(labelColor = Color.White)
             LazyRow(
                 Modifier.fillMaxWidth().padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             ) {
-                val chipColors = FilterChipDefaults.filterChipColors(labelColor = Color.White)
                 items(listOf(true, false)) { exact ->
                     FilterChip(
                         selected = useProfileRatio == exact,
