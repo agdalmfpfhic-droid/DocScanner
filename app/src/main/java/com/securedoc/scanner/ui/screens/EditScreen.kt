@@ -2,6 +2,11 @@
 
 package com.securedoc.scanner.ui.screens
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.filled.Crop
+import androidx.compose.runtime.key
+import com.securedoc.scanner.ui.components.CropEditor
 import androidx.compose.ui.res.stringResource
 import com.securedoc.scanner.R
 import com.securedoc.scanner.ui.uiDate
@@ -111,6 +116,7 @@ fun EditScreen(documentId: Long, onBack: () -> Unit) {
     val page = pages.getOrNull(selected)
 
     var dialog by remember { mutableStateOf(EditDialog.NONE) }
+    var cropPage by remember { mutableStateOf<com.securedoc.scanner.data.model.Page?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     var exportMenuOpen by remember { mutableStateOf(false) }
     var addMenuOpen by remember { mutableStateOf(false) }
@@ -161,6 +167,20 @@ fun EditScreen(documentId: Long, onBack: () -> Unit) {
     }
 
     val doc = document
+
+    // Recadrage d'une page déjà enregistrée
+    val toCrop = cropPage
+    if (toCrop != null && doc != null) {
+        key(toCrop.id) {
+            CropEditor(
+                profile = doc.profile,
+                load = { vm.loadPageForCrop(toCrop) },
+                onConfirm = { vm.applyCrop(toCrop, it); cropPage = null },
+                onCancel = { cropPage = null },
+            )
+        }
+        return
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -250,12 +270,17 @@ fun EditScreen(documentId: Long, onBack: () -> Unit) {
             }
 
             if (page != null) {
-                // Outils de la page
+                // Outils de la page : défilent horizontalement sur les petits écrans
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    Modifier
+                        .horizontalScroll(androidx.compose.foundation.rememberScrollState())
+                        .widthIn(min = maxWidth)
+                        .padding(horizontal = 4.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    IconButton(onClick = { cropPage = page }) { Icon(Icons.Filled.Crop, stringResource(R.string.crop_title)) }
                     IconButton(onClick = { vm.rotate(page, -90) }) { Icon(Icons.AutoMirrored.Filled.RotateLeft, stringResource(R.string.edit_rotate_left)) }
                     IconButton(onClick = { vm.rotate(page, 90) }) { Icon(Icons.AutoMirrored.Filled.RotateRight, stringResource(R.string.edit_rotate_right)) }
                     IconButton(
@@ -270,6 +295,7 @@ fun EditScreen(documentId: Long, onBack: () -> Unit) {
                     IconButton(onClick = { dialog = EditDialog.DELETE_PAGE }) {
                         Icon(Icons.Filled.DeleteForever, stringResource(R.string.edit_delete_page), tint = MaterialTheme.colorScheme.error)
                     }
+                }
                 }
 
                 // Filtres

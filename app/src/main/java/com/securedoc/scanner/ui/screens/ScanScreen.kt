@@ -2,6 +2,9 @@
 
 package com.securedoc.scanner.ui.screens
 
+import androidx.compose.material.icons.filled.Crop
+import androidx.compose.runtime.key
+import com.securedoc.scanner.ui.components.CropEditor
 import androidx.compose.ui.res.stringResource
 import com.securedoc.scanner.R
 import com.securedoc.scanner.ui.asString
@@ -120,7 +123,7 @@ fun ScanScreen(
 
     val startScan = rememberDocumentScanner(onResult = vm::addPending, onError = vm::showError)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
-        if (uris.isNotEmpty()) vm.addPending(uris)
+        if (uris.isNotEmpty()) vm.addFromGallery(uris)
     }
     val launchPicker = {
         lock.expectExternal()
@@ -132,6 +135,24 @@ fun ScanScreen(
     }
 
     val previewing = state.pending.isNotEmpty()
+
+    // Recadrage des photos de la galerie, une par une
+    val cropUri = state.cropQueue.firstOrNull()
+    if (cropUri != null) {
+        val repo = LocalAppContainer.current.repository
+        val position = state.cropTotal - state.cropQueue.size + 1
+        key(cropUri) {
+            CropEditor(
+                profile = state.profile,
+                load = { repo.loadPreview(cropUri, 3000) },
+                onConfirm = { vm.applyCrop(cropUri, it) },
+                onCancel = vm::cancelCrop,
+                onSkip = vm::skipCrop,
+                progress = if (state.cropTotal > 1) stringResource(R.string.crop_progress, position, state.cropTotal) else null,
+            )
+        }
+        return
+    }
     val defaultName = stringResource(state.profile.labelRes) + " " + uiDateTimeForName(System.currentTimeMillis())
     BackHandler(enabled = previewing) { vm.cancel() }
 
@@ -178,6 +199,7 @@ fun ScanScreen(
                 pending = state.pending,
                 saving = state.saving,
                 onRemove = vm::removePending,
+                onCrop = vm::cropOne,
                 onAddScan = { startScan(state.profile) },
                 onAddPhotos = launchPicker,
                 onSave = { vm.save(defaultName, onSaved) },
@@ -306,6 +328,7 @@ private fun PreviewPane(
     pending: List<Uri>,
     saving: Boolean,
     onRemove: (Uri) -> Unit,
+    onCrop: (Uri) -> Unit,
     onAddScan: () -> Unit,
     onAddPhotos: () -> Unit,
     onSave: () -> Unit,
@@ -344,6 +367,12 @@ private fun PreviewPane(
                         modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(32.dp),
                         colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.surface),
                     ) { Icon(Icons.Filled.Close, stringResource(R.string.scan_remove_page), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurface) }
+                    FilledIconButton(
+                        onClick = { onCrop(uri) },
+                        enabled = !saving,
+                        modifier = Modifier.align(Alignment.TopStart).padding(4.dp).size(32.dp),
+                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.surface),
+                    ) { Icon(Icons.Filled.Crop, stringResource(R.string.crop_title), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurface) }
                 }
             }
         }

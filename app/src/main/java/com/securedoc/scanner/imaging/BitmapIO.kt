@@ -62,6 +62,12 @@ object BitmapIO {
         return NormalizedImage(out.toByteArray(), bitmap.width, bitmap.height)
     }
 
+    /** Décode une image en appliquant son orientation EXIF (photo prise en portrait, etc.). */
+    fun decodeOriented(bytes: ByteArray, maxSide: Int): Bitmap {
+        val orientation = runCatching { ExifInterface(ByteArrayInputStream(bytes)).rotationDegrees }.getOrDefault(0)
+        return rotate(decodeSampled(bytes, maxSide), orientation)
+    }
+
     fun encode(bitmap: Bitmap, format: ExportFormat, quality: Int): ByteArray {
         val out = ByteArrayOutputStream()
         val compress = if (format == ExportFormat.PNG) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG

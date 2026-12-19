@@ -49,6 +49,10 @@ data class ScanUiState(
     val pending: List<Uri> = emptyList(),
     val saving: Boolean = false,
     val error: UiText? = null,
+    /** Photos à recadrer (la première est affichée dans l'éditeur). */
+    val cropQueue: List<Uri> = emptyList(),
+    /** Nombre total de photos de la série en cours de recadrage, pour « 2 sur 5 ». */
+    val cropTotal: Int = 0,
 )
 
 class ScanViewModel(private val repo: DocumentRepository) : ViewModel() {
@@ -65,6 +69,34 @@ class ScanViewModel(private val repo: DocumentRepository) : ViewModel() {
         repo.discardTemporary(listOf(uri))
     }
     fun showError(message: UiText) = _state.update { it.copy(error = message) }
+
+    /** Photos de la galerie : ajoutées, puis proposées une à une au recadrage. */
+    fun addFromGallery(uris: List<Uri>) = _state.update {
+        it.copy(pending = it.pending + uris, error = null, cropQueue = uris, cropTotal = uris.size)
+    }
+
+    fun cropOne(uri: Uri) = _state.update { it.copy(cropQueue = listOf(uri), cropTotal = 1) }
+
+    /** Garde la photo telle quelle et passe à la suivante. */
+    fun skipCrop() = _state.update { it.copy(cropQueue = it.cropQueue.drop(1)) }
+
+    fun cancelCrop() = _state.update { it.copy(cropQueue = emptyList()) }
+
+    fun applyCrop(original: Uri, cropped: android.graphics.Bitmap) {
+        viewModelScope.launch {
+            runCatching { repo.saveCroppedTemp(cropped) }
+                .onSuccess { newUri ->
+                    _state.update { s ->
+                        s.copy(
+                            pending = s.pending.map { if (it == original) newUri else it },
+                            cropQueue = s.cropQueue.drop(1),
+                        )
+                    }
+                    repo.discardTemporary(listOf(original)) // n'efface que nos fichiers temporaires
+                }
+                .onFailure { e -> _state.update { it.copy(error = e.toUiText(), cropQueue = it.cropQueue.drop(1)) } }
+        }
+    }
     fun clearError() = _state.update { it.copy(error = null) }
 
     /** Annule l'aperçu : les images temporaires sont effacées, rien n'est enregistré. */
@@ -132,6 +164,10 @@ class EditViewModel(private val repo: DocumentRepository, private val documentId
     }
 
     fun recognizeAgain(page: Page) = op { repo.clearText(page); recognize() }
+
+    suspend fun loadPageForCrop(page: Page) = repo.loadPageForCrop(page)
+    fun applyCrop(page: Page, cropped: android.graphics.Bitmap) =
+        op(UiText.of(R.string.crop_done), showBusy = true) { repo.replacePageImage(page, cropped); recognize() }
     /** Texte de toutes les pages ; [pageHeader] donne le titre traduit de chaque page. */
     fun documentText(pageHeader: (Int) -> String): String =
         pages.value.mapIndexedNotNull { i, p -> p.ocrText?.takeIf { it.isNotBlank() }?.let { "${pageHeader(i + 1)}\n$it" } }

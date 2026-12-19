@@ -138,7 +138,39 @@ class DocumentRepository(
     /** Aperçu d'une image pas encore enregistrée (résultat de scan / galerie). */
     suspend fun loadPreview(uri: Uri, maxSide: Int): Bitmap = withContext(Dispatchers.IO) {
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw UserError(R.string.error_image_unreadable)
-        BitmapIO.decodeSampled(bytes, maxSide)
+        BitmapIO.decodeOriented(bytes, maxSide)
+    }
+
+    // ---------- Recadrage ----------
+
+    /**
+     * Enregistre une image recadrée (pas encore chiffrée) dans le cache de l'appli.
+     * Ce fichier temporaire est effacé dès l'enregistrement du document ou l'annulation.
+     */
+    suspend fun saveCroppedTemp(bitmap: Bitmap): Uri = withContext(Dispatchers.IO) {
+        val dir = File(context.cacheDir, "crop").apply { mkdirs() }
+        val file = File(dir, "${java.util.UUID.randomUUID()}.jpg")
+        file.writeBytes(BitmapIO.encode(bitmap, ExportFormat.JPEG, settings.quality.value.jpeg))
+        Uri.fromFile(file)
+    }
+
+    /** Image d'une page enregistrée, rotation comprise, sans filtre : base du recadrage. */
+    suspend fun loadPageForCrop(page: Page): Bitmap = withContext(Dispatchers.Default) {
+        val bytes = withContext(Dispatchers.IO) { store.read(store.fileFor(page.filePath)) }
+        BitmapIO.rotate(BitmapIO.decodeSampled(bytes, MAX_STORED_SIDE), page.rotation)
+    }
+
+    /** Remplace l'image d'une page par sa version recadrée (chiffrée), l'ancienne est effacée. */
+    suspend fun replacePageImage(page: Page, bitmap: Bitmap) {
+        val newFile = withContext(Dispatchers.IO) {
+            store.newPageFile().also { store.write(it, BitmapIO.encode(bitmap, ExportFormat.JPEG, settings.quality.value.jpeg)) }
+        }
+        pages.update(
+            page.copy(filePath = newFile.name, rotation = 0, width = bitmap.width, height = bitmap.height, ocrText = null)
+        )
+        withContext(Dispatchers.IO) { store.secureDelete(store.fileFor(page.filePath)) }
+        previewCache.evictAll()
+        documents.touch(page.documentId)
     }
 
     // ---------- Édition ----------

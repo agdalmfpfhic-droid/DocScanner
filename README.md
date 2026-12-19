@@ -54,6 +54,7 @@ SecureDocScanner/
 | Texte (OCR) | Reconnaissance du texte sur l'appareil (alphabet latin), stockée dans la base chiffrée. Bouton « Texte » dans l'édition : lire, copier une page ou tout le document. La bibliothèque cherche aussi dans le texte des documents. |
 | Sauvegarde | Paramètres > Sauvegarde : un seul fichier `.sdbak` chiffré (AES-256-GCM, clé dérivée du mot de passe par PBKDF2, 310 000 itérations), enregistré là où vous voulez. La restauration ajoute les documents sans dupliquer ceux déjà présents. |
 | Recto/verso A4 | Export > « Recto/verso sur une page A4 » : deux pages par feuille A4, à la taille réelle du document (85,6 × 54 mm pour une carte), avec un fin contour pour découper. |
+| Recadrage | Les photos importées de la galerie s'ouvrent dans un éditeur : 4 coins à placer sur les bords, loupe de précision, rotation, redressement de la perspective aux dimensions exactes du type de document (ou proportions libres). Bouton « Recadrer » aussi sur chaque page enregistrée. |
 | QR codes | Lecture de QR codes, Data Matrix et codes-barres, avec la caméra (scanner Google Play, sans permission CAMERA) ou depuis une photo de la galerie. Lecture sur l'appareil, codes non enregistrés, adresse vérifiable avant d'ouvrir un lien. |
 | Profils | A4, A5, reçu/facture, passeport, CIN, permis, carte bancaire, contrat, note manuscrite, livre. Chaque profil fixe le format de page PDF (ex. ID-1 85,6 × 54 mm pour les cartes), le filtre par défaut, le dossier, et le recto/verso pour les cartes. |
 | Filtres | Original, Couleur, Niveaux de gris, Noir et blanc (seuil adaptatif), Texte net (fond normalisé + netteté), Mode reçu. Non destructifs : l'original chiffré est conservé. |
@@ -120,7 +121,7 @@ Sauvegarde Android désactivée (`allowBackup=false`) et règles `data_extractio
 - **Captures d'écran** : `FLAG_SECURE` sur toute l'activité, plus simple et plus sûr qu'un blocage écran par écran.
 - **Scanner** : ML Kit Document Scanner fonctionne dans les services Google Play. Les images restent sur l'appareil ; les copies temporaires en clair créées par ML Kit dans le cache sont effacées dès l'enregistrement ou l'annulation.
 - **Partage** : le PDF partagé n'est plus sous le contrôle de l'app une fois transmis à une autre application.
-- **Recadrage** : il se fait dans l'éditeur de ML Kit au moment du scan (poignées d'angle). L'écran d'édition propose rotation et filtres, pas de nouveau recadrage manuel.
+- **Recadrage** : au scan, dans l'éditeur de ML Kit ; pour les photos de la galerie et les pages enregistrées, dans l'éditeur de l'appli (coins placés à la main, pas de détection automatique des bords).
 - **Langues** : interface en français (par défaut), arabe (de droite à gauche, chiffres latins) et anglais, au choix dans Paramètres > Langue. Les textes sont dans `res/values*/strings.xml`. La reconnaissance du texte (OCR) ne lit que l'alphabet latin.
 - **Taille de l'APK** : release avec R8 et `shrinkResources`, trois langues de ressources seulement (fr, ar, en), pas de framework d'injection. Le modèle ML Kit n'est pas embarqué (fourni par Play services).
 

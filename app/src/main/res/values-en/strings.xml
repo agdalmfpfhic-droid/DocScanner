@@ -274,4 +274,13 @@
     <string name="edit_card_sheet_help">Actual-size PDF, ready to print, like a photocopy</string>
     <string name="edit_card_sheet_file">%1$s front-back.pdf</string>
     <string name="edit_card_sheet_saved">Front/back PDF saved</string>
+    <string name="crop_title">Crop</string>
+    <string name="crop_help">Place the 4 corners on the edges of the document</string>
+    <string name="crop_progress">Photo %1$d of %2$d · place the 4 corners on the edges</string>
+    <string name="crop_ratio_exact">Exact size %1$s × %2$s mm</string>
+    <string name="crop_ratio_free">Free proportions</string>
+    <string name="crop_reset">Whole image</string>
+    <string name="crop_skip">Keep whole</string>
+    <string name="crop_apply">Apply</string>
+    <string name="crop_done">Page cropped</string>
 </resources>

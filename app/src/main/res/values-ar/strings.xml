@@ -282,4 +282,13 @@
     <string name="edit_card_sheet_help">ملف PDF بالحجم الحقيقي، جاهز للطباعة، مثل النسخة المصورة</string>
     <string name="edit_card_sheet_file">%1$s وجه-ظهر.pdf</string>
     <string name="edit_card_sheet_saved">تم حفظ ملف PDF للوجه والظهر</string>
+    <string name="crop_title">قص</string>
+    <string name="crop_help">ضع الزوايا الأربع على حواف الوثيقة</string>
+    <string name="crop_progress">الصورة %1$d من %2$d · ضع الزوايا الأربع على الحواف</string>
+    <string name="crop_ratio_exact">المقاس الدقيق %1$s × %2$s مم</string>
+    <string name="crop_ratio_free">أبعاد حرة</string>
+    <string name="crop_reset">الصورة كاملة</string>
+    <string name="crop_skip">الإبقاء كاملة</string>
+    <string name="crop_apply">تطبيق</string>
+    <string name="crop_done">تم قص الصفحة</string>
 </resources>
