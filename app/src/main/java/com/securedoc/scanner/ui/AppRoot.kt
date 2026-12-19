@@ -44,6 +44,7 @@ import com.securedoc.scanner.ui.components.AuthGate
 import com.securedoc.scanner.ui.screens.EditScreen
 import com.securedoc.scanner.ui.screens.HomeScreen
 import com.securedoc.scanner.ui.screens.LibraryScreen
+import com.securedoc.scanner.ui.screens.QrScreen
 import com.securedoc.scanner.ui.screens.ScanScreen
 import com.securedoc.scanner.ui.screens.SettingsScreen
 import com.securedoc.scanner.ui.screens.VaultScreen
@@ -84,6 +85,7 @@ object Routes {
     const val SETTINGS = "settings"
     const val SCAN = "scan?import={import}"
     const val EDIT = "edit/{id}"
+    const val QR = "qr"
     fun scan(import: Boolean) = "scan?import=$import"
     fun edit(id: Long) = "edit/$id"
 }
@@ -146,6 +148,7 @@ private fun AppNavHost(nav: NavHostController) {
                 onImport = { nav.navigate(Routes.scan(true)) },
                 onOpen = { nav.navigate(Routes.edit(it)) },
                 onSeeAll = { nav.navigateTab(Routes.LIBRARY) },
+                onQr = { nav.navigate(Routes.QR) },
             )
         }
         composable(
@@ -180,5 +183,6 @@ private fun AppNavHost(nav: NavHostController) {
             )
         }
         composable(Routes.SETTINGS) { SettingsScreen() }
+        composable(Routes.QR) { QrScreen(onBack = { nav.popBackStack() }) }
     }
 }

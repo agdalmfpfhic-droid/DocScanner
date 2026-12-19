@@ -51,6 +51,7 @@ SecureDocScanner/
 | Domaine | Ce qui est fait |
 |---|---|
 | Scan | ML Kit en mode complet : détection des bords, recadrage, perspective, rotation auto, filtres, retrait des ombres et taches. Aucune limite de pages ni de documents. |
+| QR codes | Lecture de QR codes, Data Matrix et codes-barres, avec la caméra (scanner Google Play, sans permission CAMERA) ou depuis une photo de la galerie. Lecture sur l'appareil, codes non enregistrés, adresse vérifiable avant d'ouvrir un lien. |
 | Profils | A4, A5, reçu/facture, passeport, CIN, permis, carte bancaire, contrat, note manuscrite, livre. Chaque profil fixe le format de page PDF (ex. ID-1 85,6 × 54 mm pour les cartes), le filtre par défaut, le dossier, et le recto/verso pour les cartes. |
 | Filtres | Original, Couleur, Niveaux de gris, Noir et blanc (seuil adaptatif), Texte net (fond normalisé + netteté), Mode reçu. Non destructifs : l'original chiffré est conservé. |
 | Édition | Rotation manuelle, réordonner, supprimer, ajouter (scan ou galerie), renommer, fusionner deux documents, changer de dossier, ranger au coffre-fort. |

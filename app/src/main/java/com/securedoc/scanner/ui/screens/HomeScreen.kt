@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -43,6 +44,7 @@ import com.securedoc.scanner.ui.components.EmptyState
 fun HomeScreen(
     onScan: () -> Unit,
     onImport: () -> Unit,
+    onQr: () -> Unit,
     onOpen: (Long) -> Unit,
     onSeeAll: () -> Unit,
 ) {
@@ -78,6 +80,11 @@ fun HomeScreen(
                             Icon(Icons.Filled.PhotoLibrary, null)
                             Spacer(Modifier.size(8.dp))
                             Text("Importer depuis la galerie")
+                        }
+                        OutlinedButton(onClick = onQr, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Filled.QrCodeScanner, null)
+                            Spacer(Modifier.size(8.dp))
+                            Text("Lire un QR code")
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(

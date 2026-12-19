@@ -84,5 +84,10 @@ dependencies {
     implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0-beta1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
 
+    // Lecture de QR codes : caméra (Google code scanner, sans permission CAMERA)
+    // et photos de la galerie (ML Kit Barcode, modèle fourni par Play services). Tout sur l'appareil.
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    implementation("com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1")
+
     // Aucun Firebase, aucun analytics, aucune publicité, aucune lib réseau.
 }
