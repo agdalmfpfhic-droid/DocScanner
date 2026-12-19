@@ -120,8 +120,8 @@ Sauvegarde Android désactivée (`allowBackup=false`) et règles `data_extractio
 - **Scanner** : ML Kit Document Scanner fonctionne dans les services Google Play. Les images restent sur l'appareil ; les copies temporaires en clair créées par ML Kit dans le cache sont effacées dès l'enregistrement ou l'annulation.
 - **Partage** : le PDF partagé n'est plus sous le contrôle de l'app une fois transmis à une autre application.
 - **Recadrage** : il se fait dans l'éditeur de ML Kit au moment du scan (poignées d'angle). L'écran d'édition propose rotation et filtres, pas de nouveau recadrage manuel.
-- **Langue** : l'interface est en français uniquement dans cette version.
-- **Taille de l'APK** : release avec R8 et `shrinkResources`, une seule langue de ressources, pas de framework d'injection. Le modèle ML Kit n'est pas embarqué (fourni par Play services).
+- **Langues** : interface en français (par défaut), arabe (de droite à gauche, chiffres latins) et anglais, au choix dans Paramètres > Langue. Les textes sont dans `res/values*/strings.xml`. La reconnaissance du texte (OCR) ne lit que l'alphabet latin.
+- **Taille de l'APK** : release avec R8 et `shrinkResources`, trois langues de ressources seulement (fr, ar, en), pas de framework d'injection. Le modèle ML Kit n'est pas embarqué (fourni par Play services).
 
 ## 7. Politique de confidentialité
 
