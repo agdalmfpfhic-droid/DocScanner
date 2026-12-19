@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.securedoc.scanner.data.model.Category
 import com.securedoc.scanner.data.model.DEFAULT_CATEGORIES
@@ -14,7 +15,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
 @Database(
     entities = [Document::class, Page::class, Category::class, SecureItem::class],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -26,6 +27,13 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         private const val NAME = "securedoc.db"
 
+        /** v2 : texte reconnu (OCR) par page. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE pages ADD COLUMN ocrText TEXT")
+            }
+        }
+
         /**
          * Ouvre la base chiffrée par SQLCipher (AES-256).
          * La phrase de passe est aléatoire, générée une fois et stockée dans
@@ -35,6 +43,7 @@ abstract class AppDatabase : RoomDatabase() {
             System.loadLibrary("sqlcipher")
             return Room.databaseBuilder(context, AppDatabase::class.java, NAME)
                 .openHelperFactory(SupportOpenHelperFactory(passphrase))
+                .addMigrations(MIGRATION_1_2)
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         DEFAULT_CATEGORIES.forEach { (name, icon) ->

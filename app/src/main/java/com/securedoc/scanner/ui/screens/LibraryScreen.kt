@@ -62,7 +62,7 @@ fun LibraryScreen(onOpen: (Long) -> Unit) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { vm.query.value = it },
-                placeholder = { Text("Rechercher par nom, type ou date") },
+                placeholder = { Text("Nom, type, date ou texte du document") },
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 trailingIcon = {
                     if (query.isNotEmpty()) IconButton(onClick = { vm.query.value = "" }) { Icon(Icons.Filled.Close, "Effacer") }
@@ -125,11 +125,24 @@ fun LibraryScreen(onOpen: (Long) -> Unit) {
                     }
                 }
                 items(results, key = { it.document.id }) { s ->
-                    DocumentRow(s, onClick = { onOpen(s.document.id) })
+                    DocumentRow(s, onClick = { onOpen(s.document.id) }, snippet = textSnippet(s.fullText, query))
                 }
             }
         }
     }
+}
+
+/** Extrait du texte reconnu autour du mot cherché, pour montrer pourquoi le document est trouvé. */
+private fun textSnippet(text: String?, query: String): String? {
+    val q = query.trim()
+    if (q.length < 2 || text == null) return null
+    val i = text.indexOf(q, ignoreCase = true)
+    if (i < 0) return null
+    val start = (i - 30).coerceAtLeast(0)
+    val end = (i + q.length + 50).coerceAtMost(text.length)
+    val prefix = if (start > 0) "…" else ""
+    val suffix = if (end < text.length) "…" else ""
+    return prefix + text.substring(start, end).replace(Regex("\\s+"), " ").trim() + suffix
 }
 
 @Composable

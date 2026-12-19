@@ -22,7 +22,8 @@ interface DocumentDao {
           (SELECT p.filePath FROM pages p WHERE p.documentId = d.id ORDER BY p.position LIMIT 1) AS coverPath,
           (SELECT p.filter FROM pages p WHERE p.documentId = d.id ORDER BY p.position LIMIT 1) AS coverFilter,
           (SELECT p.rotation FROM pages p WHERE p.documentId = d.id ORDER BY p.position LIMIT 1) AS coverRotation,
-          c.name AS categoryName
+          c.name AS categoryName,
+          (SELECT group_concat(p.ocrText, ' ') FROM pages p WHERE p.documentId = d.id) AS fullText
         FROM documents d
         LEFT JOIN categories c ON c.id = d.categoryId
         WHERE d.inVault = :vault
@@ -66,6 +67,12 @@ interface PageDao {
 
     @Query("SELECT * FROM pages")
     suspend fun all(): List<Page>
+
+    @Query("SELECT * FROM pages WHERE documentId = :documentId AND ocrText IS NULL ORDER BY position")
+    suspend fun withoutText(documentId: Long): List<Page>
+
+    @Query("UPDATE pages SET ocrText = :text WHERE id = :id")
+    suspend fun setText(id: Long, text: String?)
 
     @Query("SELECT COALESCE(MAX(position), -1) FROM pages WHERE documentId = :documentId")
     suspend fun maxPosition(documentId: Long): Int

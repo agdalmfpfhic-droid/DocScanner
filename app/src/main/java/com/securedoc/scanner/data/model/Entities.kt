@@ -60,6 +60,8 @@ data class Page(
     val rotation: Int = 0,
     val width: Int,
     val height: Int,
+    /** Texte reconnu (OCR) ; null = pas encore analysé. Stocké dans la base chiffrée. */
+    val ocrText: String? = null,
 )
 
 /** Métadonnées d'un document du Coffre-fort. */
@@ -91,6 +93,8 @@ data class DocumentSummary(
     val coverFilter: PageFilter?,
     val coverRotation: Int?,
     val categoryName: String?,
+    /** Texte reconnu de toutes les pages, pour la recherche. */
+    val fullText: String? = null,
 )
 
 val DEFAULT_CATEGORIES = listOf(

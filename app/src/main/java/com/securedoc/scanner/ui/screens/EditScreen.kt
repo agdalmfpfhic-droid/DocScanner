@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -36,6 +39,7 @@ import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -84,7 +88,7 @@ import com.securedoc.scanner.ui.appViewModel
 import com.securedoc.scanner.ui.components.PageImage
 import com.securedoc.scanner.ui.formatDate
 
-private enum class EditDialog { NONE, RENAME, DETAILS, MERGE, DELETE_DOC, DELETE_PAGE, SHARE }
+private enum class EditDialog { NONE, RENAME, DETAILS, MERGE, DELETE_DOC, DELETE_PAGE, SHARE, TEXT }
 
 @Composable
 fun EditScreen(documentId: Long, onBack: () -> Unit) {
@@ -95,6 +99,7 @@ fun EditScreen(documentId: Long, onBack: () -> Unit) {
     val pages by vm.pages.collectAsStateWithLifecycle()
     val categories by vm.categories.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
+    val ocrAvailable by vm.ocrAvailable.collectAsStateWithLifecycle()
     val defaultFormat by container.settings.exportFormat.collectAsStateWithLifecycle()
 
     var selected by rememberSaveable { mutableIntStateOf(0) }
@@ -162,6 +167,9 @@ fun EditScreen(documentId: Long, onBack: () -> Unit) {
                 },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
                 actions = {
+                    IconButton(onClick = { dialog = EditDialog.TEXT }, enabled = pages.isNotEmpty()) {
+                        Icon(Icons.Filled.TextFields, "Texte reconnu")
+                    }
                     IconButton(onClick = { dialog = EditDialog.SHARE }, enabled = pages.isNotEmpty()) {
                         Icon(Icons.Filled.Share, "Partager")
                     }
@@ -368,6 +376,14 @@ fun EditScreen(documentId: Long, onBack: () -> Unit) {
             onDismiss = { dialog = EditDialog.NONE },
             onConfirm = { vm.share(); dialog = EditDialog.NONE },
         )
+        EditDialog.TEXT -> TextDialog(
+            pageNumber = selected + 1,
+            text = page?.ocrText,
+            ocrAvailable = ocrAvailable,
+            loadAll = vm::documentText,
+            onRetry = { page?.let(vm::recognizeAgain); if (!ocrAvailable) vm.recognize() },
+            onDismiss = { dialog = EditDialog.NONE },
+        )
         EditDialog.NONE -> Unit
     }
 }
@@ -418,5 +434,76 @@ fun ConfirmDialog(title: String, body: String, confirm: String, onDismiss: () ->
         text = { Text(body) },
         confirmButton = { TextButton(onClick = onConfirm) { Text(confirm) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
+    )
+}
+
+@Composable
+private fun TextDialog(
+    pageNumber: Int,
+    text: String?,
+    ocrAvailable: Boolean,
+    loadAll: suspend () -> String,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var copied by remember { mutableStateOf<String?>(null) }
+
+    fun copy(label: String, value: String) {
+        val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+        cm.setPrimaryClip(android.content.ClipData.newPlainText(label, value))
+        copied = "$label copié"
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Texte de la page $pageNumber") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                when {
+                    text == null && !ocrAvailable -> Text(
+                        "Le module de lecture du texte se prépare dans les services Google Play. " +
+                            "Connectez-vous à internet une minute, puis touchez « Relire »."
+                    )
+                    text == null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Text("Lecture du texte en cours…")
+                    }
+                    text.isBlank() -> Text("Aucun texte trouvé sur cette page.")
+                    else -> androidx.compose.foundation.text.selection.SelectionContainer {
+                        Text(
+                            text,
+                            modifier = Modifier
+                                .heightIn(max = 380.dp)
+                                .verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                        )
+                    }
+                }
+                copied?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium) }
+                Text(
+                    "Lecture faite sur le téléphone. Alphabet latin (français, anglais…) uniquement.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            Row {
+                if (!text.isNullOrBlank()) TextButton(onClick = { copy("Texte de la page", text) }) { Text("Copier") }
+                TextButton(onClick = {
+                    scope.launch {
+                        val all = loadAll()
+                        if (all.isBlank()) copied = "Aucun texte à copier" else copy("Texte du document", all)
+                    }
+                }) { Text("Tout copier") }
+            }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onRetry) { Text("Relire") }
+                TextButton(onClick = onDismiss) { Text("Fermer") }
+            }
+        },
     )
 }

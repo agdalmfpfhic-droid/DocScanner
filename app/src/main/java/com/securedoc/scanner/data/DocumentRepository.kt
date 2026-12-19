@@ -19,6 +19,7 @@ import com.securedoc.scanner.data.model.SecureItem
 import com.securedoc.scanner.data.model.SecureKind
 import com.securedoc.scanner.imaging.BitmapIO
 import com.securedoc.scanner.imaging.ImageFilters
+import com.securedoc.scanner.imaging.TextReader
 import com.securedoc.scanner.pdf.PdfBuilder
 import com.securedoc.scanner.security.EncryptedFileStore
 import kotlinx.coroutines.Dispatchers
@@ -140,7 +141,8 @@ class DocumentRepository(
     // ---------- Édition ----------
 
     suspend fun rotate(page: Page, delta: Int) {
-        pages.update(page.copy(rotation = ((page.rotation + delta) % 360 + 360) % 360))
+        // Le texte dépend de l'orientation : il sera reconnu à nouveau.
+        pages.update(page.copy(rotation = ((page.rotation + delta) % 360 + 360) % 360, ocrText = null))
         documents.touch(page.documentId)
     }
 
@@ -275,7 +277,30 @@ class DocumentRepository(
 
     private fun safeFileName(name: String) = name.replace(Regex("[\\\\/:*?\"<>|]"), "_").take(80)
 
+    // ---------- Reconnaissance du texte (OCR, sur l'appareil) ----------
+
+    /**
+     * Reconnaît le texte des pages qui n'en ont pas encore.
+     * Retourne false si le modèle n'est pas encore disponible (réessayé plus tard).
+     */
+    suspend fun recognizeMissing(documentId: Long): Boolean {
+        for (page in pages.withoutText(documentId)) {
+            val text = try {
+                TextReader.read(render(page.copy(filter = PageFilter.ORIGINAL), OCR_SIDE))
+            } catch (e: TextReader.Unavailable) {
+                return false
+            } catch (e: Exception) {
+                "" // page illisible : on ne réessaie pas en boucle
+            }
+            pages.setText(page.id, text)
+        }
+        return true
+    }
+
+    suspend fun clearText(page: Page) = pages.setText(page.id, null)
+
     private companion object {
+        const val OCR_SIDE = 2400
         const val MAX_STORED_SIDE = 3000
         const val MAX_RENDER_SIDE = 2400
         const val PREVIEW_CACHE_MAX_SIDE = 1600

@@ -108,6 +108,32 @@ class EditViewModel(private val repo: DocumentRepository, private val documentId
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
 
+    /** false = modèle OCR pas encore disponible dans les services Google Play. */
+    private val _ocrAvailable = MutableStateFlow(true)
+    val ocrAvailable: StateFlow<Boolean> = _ocrAvailable.asStateFlow()
+
+    private var ocrJob: kotlinx.coroutines.Job? = null
+
+    init { recognize() }
+
+    /** Lance la reconnaissance du texte des pages qui n'en ont pas encore (en arrière-plan). */
+    private var ocrAgain = false
+
+    fun recognize() {
+        if (ocrJob?.isActive == true) { ocrAgain = true; return }
+        ocrJob = viewModelScope.launch {
+            do {
+                ocrAgain = false
+                _ocrAvailable.value = runCatching { repo.recognizeMissing(documentId) }.getOrDefault(true)
+            } while (ocrAgain && _ocrAvailable.value)
+        }
+    }
+
+    fun recognizeAgain(page: Page) = op { repo.clearText(page); recognize() }
+    suspend fun documentText(): String =
+        pages.value.mapIndexedNotNull { i, p -> p.ocrText?.takeIf { it.isNotBlank() }?.let { "— Page ${i + 1} —\n$it" } }
+            .joinToString("\n\n")
+
     private val _events = Channel<EditEvent>(Channel.BUFFERED)
     val events: Flow<EditEvent> = _events.receiveAsFlow()
 
@@ -121,20 +147,20 @@ class EditViewModel(private val repo: DocumentRepository, private val documentId
         }
     }
 
-    fun rotate(page: Page, delta: Int) = op { repo.rotate(page, delta) }
+    fun rotate(page: Page, delta: Int) = op { repo.rotate(page, delta); recognize() }
     fun setFilter(page: Page, filter: PageFilter) = op { repo.setFilter(page, filter) }
     fun applyFilterToAll(filter: PageFilter) = op("Filtre « ${filter.label} » appliqué à toutes les pages") {
         repo.setFilterForAll(documentId, filter)
     }
     fun move(from: Int, to: Int) = op { repo.movePage(documentId, from, to) }
     fun deletePage(page: Page) = op("Page supprimée définitivement") { repo.deletePage(page) }
-    fun addPages(uris: List<Uri>) = op("${uris.size} page(s) ajoutée(s)", showBusy = true) { repo.addPages(documentId, uris) }
+    fun addPages(uris: List<Uri>) = op("${uris.size} page(s) ajoutée(s)", showBusy = true) { repo.addPages(documentId, uris); recognize() }
     fun rename(name: String) = op("Document renommé") { repo.rename(documentId, name) }
     fun setCategory(id: Long?) = op { repo.setCategory(documentId, id) }
     fun setVault(inVault: Boolean) = op(if (inVault) "Rangé dans le coffre-fort" else "Retiré du coffre-fort") {
         repo.setVault(documentId, inVault)
     }
-    fun merge(sourceId: Long) = op("Documents fusionnés", showBusy = true) { repo.merge(documentId, sourceId) }
+    fun merge(sourceId: Long) = op("Documents fusionnés", showBusy = true) { repo.merge(documentId, sourceId); recognize() }
     suspend fun mergeCandidates(): List<Document> = repo.otherDocuments(documentId)
 
     fun deleteDocument() = op(showBusy = true) {
@@ -181,7 +207,8 @@ class LibraryViewModel(repo: DocumentRepository) : ViewModel() {
                     d.name.contains(needle, ignoreCase = true) ||
                     d.profile.label.contains(needle, ignoreCase = true) ||
                     s.categoryName?.contains(needle, ignoreCase = true) == true ||
-                    formatDate(d.createdAt).contains(needle, ignoreCase = true))
+                    formatDate(d.createdAt).contains(needle, ignoreCase = true) ||
+                    s.fullText?.contains(needle, ignoreCase = true) == true)
         }
     }.stateIn(this, emptyList())
 }
@@ -204,7 +231,35 @@ class SettingsViewModel(
     private val pinManager: PinManager,
     private val lockController: LockController,
     private val repo: DocumentRepository,
+    private val backupManager: com.securedoc.scanner.data.BackupManager,
 ) : ViewModel() {
+    /** Texte de l'opération de sauvegarde en cours, ou null. */
+    private val _working = MutableStateFlow<String?>(null)
+    val working: StateFlow<String?> = _working.asStateFlow()
+
+    fun backup(target: Uri, password: CharArray) = viewModelScope.launch {
+        _working.value = "Création de la sauvegarde chiffrée…"
+        runCatching { backupManager.backup(target, password) }
+            .onSuccess { _message.value = "Sauvegarde créée : $it document(s). Gardez bien le mot de passe." }
+            .onFailure { _message.value = "Sauvegarde impossible : ${it.message}" }
+        password.fill(' ')
+        _working.value = null
+    }
+
+    fun restore(source: Uri, password: CharArray) = viewModelScope.launch {
+        _working.value = "Restauration en cours…"
+        runCatching { backupManager.restore(source, password) }
+            .onSuccess { r ->
+                _message.value = buildString {
+                    append("${r.imported} document(s) restauré(s)")
+                    if (r.skipped > 0) append(", ${r.skipped} déjà présent(s)")
+                }
+            }
+            .onFailure { _message.value = it.message ?: "Restauration impossible" }
+        password.fill(' ')
+        _working.value = null
+    }
+
     private val _hasPin = MutableStateFlow(pinManager.hasPin())
     val hasPin: StateFlow<Boolean> = _hasPin.asStateFlow()
 

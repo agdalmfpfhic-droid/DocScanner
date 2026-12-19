@@ -87,7 +87,7 @@ private fun ImageBox(bitmap: ImageBitmap?, modifier: Modifier, contentScale: Con
 }
 
 @Composable
-fun DocumentRow(summary: DocumentSummary, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun DocumentRow(summary: DocumentSummary, onClick: () -> Unit, modifier: Modifier = Modifier, snippet: String? = null) {
     val doc = summary.document
     Card(onClick = onClick, modifier = modifier.fillMaxWidth()) {
         Row(
@@ -136,6 +136,15 @@ fun DocumentRow(summary: DocumentSummary, onClick: () -> Unit, modifier: Modifie
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                 )
+                if (snippet != null) {
+                    Text(
+                        "« $snippet »",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             if (doc.inVault) {
                 Icon(Icons.Filled.Lock, "Coffre-fort", tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(18.dp))

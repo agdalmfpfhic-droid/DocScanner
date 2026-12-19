@@ -2,6 +2,7 @@ package com.securedoc.scanner
 
 import android.app.Application
 import android.content.Context
+import com.securedoc.scanner.data.BackupManager
 import com.securedoc.scanner.data.DocumentRepository
 import com.securedoc.scanner.data.SettingsRepository
 import com.securedoc.scanner.data.db.AppDatabase
@@ -31,6 +32,8 @@ class AppContainer(context: Context) {
     val pinManager = PinManager(securePrefs.prefs)
     val lockController = LockController(settings, pinManager)
     val fileStore = EncryptedFileStore(appContext)
+
+    val backupManager: BackupManager by lazy { BackupManager(appContext, database, fileStore) }
 
     private val database: AppDatabase by lazy {
         AppDatabase.build(appContext, securePrefs.databasePassphrase())

@@ -3,6 +3,10 @@
 package com.securedoc.scanner.ui.screens
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,13 +59,15 @@ const val PRIVACY_POLICY = """Vos documents restent sur votre téléphone.
 • Pas de compte, pas de publicité, pas de statistiques d'usage, pas de télémétrie.
 • Aucune sauvegarde cloud automatique : les données sont exclues des sauvegardes Android.
 • Un document ne quitte l'appareil que si vous l'exportez vers un dossier de votre choix ou le partagez vous-même, après confirmation.
+• Le texte reconnu (OCR) et les QR codes sont lus sur le téléphone. Le texte reconnu est stocké dans la base chiffrée.
+• Une sauvegarde n'est créée que si vous la demandez, chiffrée par votre mot de passe, à l'emplacement que vous choisissez.
 • Les métadonnées EXIF (position GPS, modèle d'appareil) sont supprimées des images enregistrées.
 • « Effacer tous les documents » ou la désinstallation de l'application suppriment toutes les données."""
 
 @Composable
 fun SettingsScreen() {
     val context = LocalContext.current
-    val vm = appViewModel { SettingsViewModel(it.settings, it.pinManager, it.lockController, it.repository) }
+    val vm = appViewModel { SettingsViewModel(it.settings, it.pinManager, it.lockController, it.repository, it.backupManager) }
     val lockEnabled by vm.settings.lockEnabled.collectAsStateWithLifecycle()
     val biometric by vm.settings.biometricEnabled.collectAsStateWithLifecycle()
     val theme by vm.settings.theme.collectAsStateWithLifecycle()
@@ -69,6 +75,20 @@ fun SettingsScreen() {
     val quality by vm.settings.quality.collectAsStateWithLifecycle()
     val hasPin by vm.hasPin.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
+    val working by vm.working.collectAsStateWithLifecycle()
+    val lock = com.securedoc.scanner.ui.LocalAppContainer.current.lockController
+    // Sauvegarde : mot de passe d'abord, puis choix du fichier. Restauration : fichier, puis mot de passe.
+    var backupPassword by remember { mutableStateOf<CharArray?>(null) }
+    var askBackupPassword by remember { mutableStateOf(false) }
+    var restoreUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    val createBackupFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val pw = backupPassword
+        backupPassword = null
+        if (uri != null && pw != null) vm.backup(uri, pw) else pw?.fill(' ')
+    }
+    val openBackupFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        restoreUri = uri
+    }
     val biometricAvailable = remember { BiometricHelper.isAvailable(context) }
 
     var showPinDialog by remember { mutableStateOf(false) }
@@ -138,6 +158,27 @@ fun SettingsScreen() {
                 modifier = Modifier.clickable { showWipeDialog = true },
             )
 
+            Section("Sauvegarde")
+            if (working != null) {
+                ListItem(
+                    headlineContent = { Text(working ?: "") },
+                    leadingContent = { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) },
+                )
+            }
+            ListItem(
+                headlineContent = { Text("Créer une sauvegarde chiffrée") },
+                supportingContent = { Text("Tous les documents dans un seul fichier protégé par un mot de passe, à ranger où vous voulez (clé USB, ordinateur, Drive…)") },
+                modifier = Modifier.clickable(enabled = working == null) { askBackupPassword = true },
+            )
+            ListItem(
+                headlineContent = { Text("Restaurer une sauvegarde") },
+                supportingContent = { Text("Ajoute les documents d'un fichier .sdbak. Les documents déjà présents sont conservés.") },
+                modifier = Modifier.clickable(enabled = working == null) {
+                    lock.expectExternal()
+                    openBackupFile.launch(arrayOf("*/*"))
+                },
+            )
+
             Section("Documents")
             Labeled("Format d'export par défaut") {
                 Segmented(ExportFormat.entries, format, { it.label }, vm::setFormat)
@@ -181,6 +222,26 @@ fun SettingsScreen() {
             confirm = "Tout effacer",
             onDismiss = { showWipeDialog = false },
             onConfirm = { vm.wipeAll(); showWipeDialog = false },
+        )
+    }
+    if (askBackupPassword) {
+        BackupPasswordDialog(
+            creating = true,
+            onDismiss = { askBackupPassword = false },
+            onConfirm = { pw ->
+                askBackupPassword = false
+                backupPassword = pw
+                lock.expectExternal()
+                val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.FRANCE).format(java.util.Date())
+                createBackupFile.launch("SecureDoc-sauvegarde-$date.${com.securedoc.scanner.data.BackupManager.EXTENSION}")
+            },
+        )
+    }
+    restoreUri?.let { uri ->
+        BackupPasswordDialog(
+            creating = false,
+            onDismiss = { restoreUri = null },
+            onConfirm = { pw -> restoreUri = null; vm.restore(uri, pw) },
         )
     }
     if (showPrivacy) {
@@ -263,6 +324,57 @@ private fun SetPinDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
             }
         },
         confirmButton = { TextButton(onClick = { onConfirm(pin) }, enabled = valid && matches) { Text("Enregistrer") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
+    )
+}
+
+@Composable
+private fun BackupPasswordDialog(creating: Boolean, onDismiss: () -> Unit, onConfirm: (CharArray) -> Unit) {
+    var password by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    val min = com.securedoc.scanner.data.BackupManager.MIN_PASSWORD
+    val longEnough = password.length >= min
+    val matches = !creating || password == confirm
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (creating) "Mot de passe de la sauvegarde" else "Mot de passe de la sauvegarde à restaurer") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text(if (creating) "Mot de passe ($min caractères minimum)" else "Mot de passe") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    singleLine = true,
+                )
+                if (creating) {
+                    OutlinedTextField(
+                        value = confirm,
+                        onValueChange = { confirm = it },
+                        label = { Text("Confirmer le mot de passe") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        singleLine = true,
+                        isError = confirm.isNotEmpty() && !matches,
+                        supportingText = { if (confirm.isNotEmpty() && !matches) Text("Les deux mots de passe sont différents") },
+                    )
+                    Card {
+                        Text(
+                            "Notez ce mot de passe. Sans lui, personne ne peut ouvrir la sauvegarde, pas même vous.",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(12.dp),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(password.toCharArray()) },
+                enabled = (if (creating) longEnough else password.isNotEmpty()) && matches,
+            ) { Text(if (creating) "Choisir l'emplacement" else "Restaurer") }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
     )
 }
